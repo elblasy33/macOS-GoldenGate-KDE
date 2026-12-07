@@ -1,0 +1,8 @@
+[Sound Theme]
+Name=macOS Golden Gate
+Comment=macOS 27 Golden Gate inspired clean glass & chime system sounds
+Directories=stereo
+Inherits=freedesktop
+
+[stereo]
+OutputProfile=stereo

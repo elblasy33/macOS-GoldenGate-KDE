@@ -1,0 +1,14 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "macOS Golden Gate Theme"
+            }
+        ],
+        "Description": "macOS Golden Gate Dark window decoration with macOS 27 Golden Gate Aqua-Glass traffic lights and uniform corner radius.",
+        "Id": "MacGoldenGate-Dark",
+        "License": "GPLv3",
+        "Name": "macOS Golden Gate Dark",
+        "Version": "1.0"
+    }
+}

@@ -1,0 +1,17 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "macOS Golden Gate Theme"
+            }
+        ],
+        "Category": "",
+        "Description": "macOS Golden Gate Dark Plasma theme with refined macOS 27 Liquid Glass refraction, uniform corners, and adaptive transparency.",
+        "EnabledByDefault": true,
+        "Id": "MacGoldenGate-Dark",
+        "License": "GPLv3",
+        "Name": "macOS Golden Gate Dark",
+        "Version": "1.0"
+    },
+    "X-Plasma-API": "5.0"
+}

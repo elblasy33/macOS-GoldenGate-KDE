@@ -1,0 +1,15 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "macOS Golden Gate Theme"
+            }
+        ],
+        "Description": "macOS 27 Golden Gate Dark Global Theme with refined Liquid Glass, solidified sidebars, uniform window corners, Aqua-Glass traffic lights, and Golden Gate Dark wallpaper.",
+        "Id": "com.macos.goldengate.dark",
+        "License": "GPLv3",
+        "Name": "macOS Golden Gate Dark",
+        "Version": "1.0"
+    },
+    "KPackageStructure": "Plasma/LookAndFeel"
+}

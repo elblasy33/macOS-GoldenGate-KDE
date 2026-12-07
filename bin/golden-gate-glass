@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# macOS 27 Golden Gate — Liquid Glass Slider & Mode Switcher for KDE Plasma 6
+# Usage:
+#   golden-gate-glass clear|balanced|tinted|opaque
+#   golden-gate-glass dark|light
+#   golden-gate-glass clean-menus on|off
+
+set -euo pipefail
+
+KV_DARK="$HOME/.config/Kvantum/MacGoldenGateDark/MacGoldenGateDark.kvconfig"
+KV_LIGHT="$HOME/.config/Kvantum/MacGoldenGateLight/MacGoldenGateLight.kvconfig"
+PLASMA_DARK="$HOME/.local/share/plasma/desktoptheme/MacGoldenGate-Dark/plasmarc"
+PLASMA_LIGHT="$HOME/.local/share/plasma/desktoptheme/MacGoldenGate-Light/plasmarc"
+
+set_kv() {
+    local file="$1" key="$2" val="$3"
+    if grep -q "^${key}=" "$file"; then
+        sed -i "s|^${key}=.*|${key}=${val}|" "$file"
+    fi
+}
+
+apply_glass() {
+    local win_op="$1" menu_op="$2" translucent="$3" contrast_d="$4" sat_d="$5" label="$6"
+    for f in "$KV_DARK" "$KV_LIGHT"; do
+        set_kv "$f" "translucent_windows" "$translucent"
+        set_kv "$f" "reduce_window_opacity" "$win_op"
+        set_kv "$f" "reduce_menu_opacity" "$menu_op"
+    done
+    cat > "$PLASMA_DARK" <<EOF
+[ContrastEffect]
+enabled=true
+contrast=${contrast_d}
+intensity=1.12
+saturation=${sat_d}
+
+[AdaptiveTransparency]
+enabled=true
+EOF
+    echo "Liquid Glass preset applied: ${label} (window opacity reduction: ${win_op}%, menu: ${menu_op}%)"
+    echo "Reopen Qt/Kvantum apps (or restart plasmashell) to see full effect."
+}
+
+case "${1:-}" in
+    clear)
+        apply_glass 28 24 true 0.78 1.38 "Clear (Ultra-Translucent)"
+        ;;
+    balanced)
+        apply_glass 14 12 true 0.88 1.25 "Balanced (macOS 27 Golden Gate Default)"
+        ;;
+    tinted)
+        apply_glass 6 6 true 0.96 1.12 "Tinted (High Readability)"
+        ;;
+    opaque)
+        apply_glass 0 0 false 1.00 1.00 "Opaque (Solid Surfaces)"
+        ;;
+    dark)
+        kwriteconfig6 --file "$HOME/.config/Kvantum/kvantum.kvconfig" --group General --key theme MacGoldenGateDark
+        plasma-apply-lookandfeel -a com.macos.goldengate.dark
+        plasma-apply-wallpaperimage "$HOME/.local/share/wallpapers/MacGoldenGate-Dark/contents/images/3840x2160.jpg" 2>/dev/null || true
+        echo "Switched to macOS Golden Gate Dark."
+        ;;
+    light)
+        kwriteconfig6 --file "$HOME/.config/Kvantum/kvantum.kvconfig" --group General --key theme MacGoldenGateLight
+        plasma-apply-lookandfeel -a com.macos.goldengate.light
+        plasma-apply-wallpaperimage "$HOME/.local/share/wallpapers/MacGoldenGate-Light/contents/images/3840x2160.jpg" 2>/dev/null || true
+        echo "Switched to macOS Golden Gate Light."
+        ;;
+    clean-menus)
+        val="false"
+        [[ "${2:-on}" == "on" ]] && val="true"
+        set_kv "$KV_DARK" "iconless_menu" "$val"
+        set_kv "$KV_LIGHT" "iconless_menu" "$val"
+        echo "macOS 27 clean text-driven menus (iconless_menu): ${val}"
+        ;;
+    *)
+        echo "Usage: golden-gate-glass <clear|balanced|tinted|opaque|dark|light|clean-menus on|off>"
+        exit 1
+        ;;
+esac

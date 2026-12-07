@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="32" viewBox="0 0 64 32">
+  <defs>
+    <linearGradient id="maximize_grad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#4CE062"/>
+      <stop offset="52%" stop-color="#28C840"/>
+      <stop offset="100%" stop-color="#19A82E"/>
+    </linearGradient>
+    <linearGradient id="maximize_press" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#20A133"/>
+      <stop offset="100%" stop-color="#147A23"/>
+    </linearGradient>
+    <linearGradient id="inact_grad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#555861"/>
+      <stop offset="100%" stop-color="#3F414A"/>
+    </linearGradient>
+    <linearGradient id="aqua_spec" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.0"/>
+    </linearGradient>
+  </defs>
+  <g id="active-center" transform="translate(0,0)">
+    <rect width="16" height="16" fill="none" opacity="0"/>
+    <circle cx="8" cy="8" r="6.1" fill="url(#maximize_grad)" stroke="#138F25" stroke-width="0.7"/>
+    <ellipse cx="8" cy="5.4" rx="3.9" ry="2.2" fill="url(#aqua_spec)" opacity="0.55"/>
+    <circle cx="8" cy="8" r="5.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="0.5"/>
+    
+  </g>
+  <g id="hover-center" transform="translate(16,0)">
+    <rect width="16" height="16" fill="none" opacity="0"/>
+    <circle cx="8" cy="8" r="6.1" fill="url(#maximize_grad)" stroke="#138F25" stroke-width="0.7"/>
+    <ellipse cx="8" cy="5.4" rx="3.9" ry="2.2" fill="url(#aqua_spec)" opacity="0.65"/>
+    <circle cx="8" cy="8" r="5.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="0.5"/>
+    <path d="M5.4 10.6 L5.4 6.7 L9.3 10.6 Z M10.6 5.4 L10.6 9.3 L6.7 5.4 Z" fill="#074710"/>
+  </g>
+  <g id="pressed-center" transform="translate(32,0)">
+    <rect width="16" height="16" fill="none" opacity="0"/>
+    <circle cx="8" cy="8" r="6.1" fill="url(#maximize_press)" stroke="#138F25" stroke-width="0.7"/>
+    <ellipse cx="8" cy="5.4" rx="3.9" ry="2.2" fill="url(#aqua_spec)" opacity="0.25"/>
+    <circle cx="8" cy="8" r="5.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="0.5"/>
+    <path d="M5.4 10.6 L5.4 6.7 L9.3 10.6 Z M10.6 5.4 L10.6 9.3 L6.7 5.4 Z" fill="#074710"/>
+  </g>
+  <g id="inactive-center" transform="translate(48,0)">
+    <rect width="16" height="16" fill="none" opacity="0"/>
+    <circle cx="8" cy="8" r="6.1" fill="url(#inact_grad)" stroke="#2E3038" stroke-width="0.7"/>
+    <ellipse cx="8" cy="5.4" rx="3.9" ry="2.2" fill="url(#aqua_spec)" opacity="0.28"/>
+    <circle cx="8" cy="8" r="5.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="0.5"/>
+    
+  </g>
+  <g id="hover-inactive-center" transform="translate(0,16)">
+    <rect width="16" height="16" fill="none" opacity="0"/>
+    <circle cx="8" cy="8" r="6.1" fill="url(#maximize_grad)" stroke="#138F25" stroke-width="0.7"/>
+    <ellipse cx="8" cy="5.4" rx="3.9" ry="2.2" fill="url(#aqua_spec)" opacity="0.65"/>
+    <circle cx="8" cy="8" r="5.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="0.5"/>
+    <path d="M5.4 10.6 L5.4 6.7 L9.3 10.6 Z M10.6 5.4 L10.6 9.3 L6.7 5.4 Z" fill="#074710"/>
+  </g>
+  <g id="pressed-inactive-center" transform="translate(16,16)">
+    <rect width="16" height="16" fill="none" opacity="0"/>
+    <circle cx="8" cy="8" r="6.1" fill="url(#maximize_press)" stroke="#138F25" stroke-width="0.7"/>
+    <ellipse cx="8" cy="5.4" rx="3.9" ry="2.2" fill="url(#aqua_spec)" opacity="0.25"/>
+    <circle cx="8" cy="8" r="5.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="0.5"/>
+    <path d="M5.4 10.6 L5.4 6.7 L9.3 10.6 Z M10.6 5.4 L10.6 9.3 L6.7 5.4 Z" fill="#074710"/>
+  </g>
+  <g id="deactivated-center" transform="translate(32,16)">
+    <rect width="16" height="16" fill="none" opacity="0"/>
+    <circle cx="8" cy="8" r="6.1" fill="url(#inact_grad)" stroke="#2E3038" stroke-width="0.7"/>
+    <ellipse cx="8" cy="5.4" rx="3.9" ry="2.2" fill="url(#aqua_spec)" opacity="0.28"/>
+    <circle cx="8" cy="8" r="5.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="0.5"/>
+    
+  </g>
+  <g id="deactivated-inactive-center" transform="translate(48,16)">
+    <rect width="16" height="16" fill="none" opacity="0"/>
+    <circle cx="8" cy="8" r="6.1" fill="url(#inact_grad)" stroke="#2E3038" stroke-width="0.7"/>
+    <ellipse cx="8" cy="5.4" rx="3.9" ry="2.2" fill="url(#aqua_spec)" opacity="0.28"/>
+    <circle cx="8" cy="8" r="5.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="0.5"/>
+    
+  </g>
+</svg>

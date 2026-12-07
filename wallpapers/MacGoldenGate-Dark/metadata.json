@@ -1,0 +1,12 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "macOS Golden Gate Theme"
+            }
+        ],
+        "Id": "MacGoldenGate-Dark",
+        "License": "GPLv3",
+        "Name": "macOS Golden Gate Dark"
+    }
+}
