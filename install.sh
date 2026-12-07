@@ -277,9 +277,33 @@ for pair in "MacGoldenGate-dark:MacTahoe-dark:macOS Golden Gate Dark" "MacGolden
         mkdir -p "$dst_dir"
         for entry in "$base_dir"/*; do
             bn="$(basename "$entry")"
-            [[ "$bn" == "index.theme" || "$bn" == "cursors" || "$bn" == "cursors_scalable" || "$bn" == "icon-theme.cache" ]] && continue
+            [[ "$bn" == "index.theme" || "$bn" == "cursors" || "$bn" == "cursors_scalable" || "$bn" == "icon-theme.cache" || "$bn" == "places" ]] && continue
             ln -sfn "../$base_name/$bn" "$dst_dir/$bn"
         done
+        # Map 24px & symbolic user-trash icons to scalable 3D macOS wire-mesh Trash Can
+        if [[ -d "$base_dir/places" ]]; then
+            rm -rf "$dst_dir/places"
+            mkdir -p "$dst_dir/places"
+            for sub in "$base_dir/places"/*; do
+                sbn="$(basename "$sub")"
+                if [[ "$sbn" == "24" || "$sbn" == "symbolic" ]]; then
+                    mkdir -p "$dst_dir/places/$sbn"
+                    for fn in "$sub"/*; do
+                        fbn="$(basename "$fn")"
+                        case "$fbn" in
+                            user-trash.svg|user-trash-symbolic.svg|trash-empty.svg|trashcan_empty.svg)
+                                ln -sfn "../scalable/user-trash.svg" "$dst_dir/places/$sbn/$fbn" ;;
+                            user-trash-full.svg|user-trash-full-symbolic.svg|trash-full.svg|trashcan_full.svg)
+                                ln -sfn "../scalable/user-trash-full.svg" "$dst_dir/places/$sbn/$fbn" ;;
+                            *)
+                                ln -sfn "../../../$base_name/places/$sbn/$fbn" "$dst_dir/places/$sbn/$fbn" ;;
+                        esac
+                    done
+                else
+                    ln -sfn "../../$base_name/places/$sbn" "$dst_dir/places/$sbn"
+                fi
+            done
+        fi
         sed -e "s/^Name=.*/Name=${disp_name}/" \
             -e "s/^Comment=.*/Comment=${disp_name} icon theme for KDE Plasma 6./" \
             "$base_dir/index.theme" > "$dst_dir/index.theme"
