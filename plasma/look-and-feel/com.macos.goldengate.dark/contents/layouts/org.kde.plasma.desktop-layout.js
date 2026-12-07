@@ -12,16 +12,15 @@ topBar.floating = false;
 topBar.hiding = "none";
 topBar.opacity = "translucent";
 
-// Left: Apple Menu
+// Left: Apple Menu (uses full built-in macOS menu: About, System Preferences, App Store, Force Quit, Sleep, Restart, Shut Down, Lock Screen, Log Out)
 var appleMenu = topBar.addWidget("org.51n7.kMenu");
-appleMenu.currentConfigGroup = ["Configuration", "Apperance"];
-appleMenu.writeConfig("labelList", "About This Computer,System Preferences...,App Store...,Force Quit...,Sleep,Restart...,Shut Down...,Lock Screen,Log Out");
-appleMenu.writeConfig("cmdList", "kinfocenter,systemsettings,plasma-discover,qdbus6 org.kde.kglobalaccel /component/kwin invokeShortcut \"Kill Window\",systemctl suspend,qdbus6 org.kde.LogoutPrompt /LogoutPrompt promptReboot,qdbus6 org.kde.LogoutPrompt /LogoutPrompt promptShutDown,qdbus6 org.freedesktop.ScreenSaver /ScreenSaver Lock,qdbus6 org.kde.LogoutPrompt /LogoutPrompt promptLogout");
-appleMenu.writeConfig("iconList", "help-hint,settings-configure,update-none,error,system-suspend,system-reboot,system-shutdown,system-lock-screen,system-log-out");
+appleMenu.currentConfigGroup = ["Apperance"];
+appleMenu.writeConfig("showIcons", true);
+appleMenu.writeConfig("width", 220);
 
 // Left: Finder / Active App Title Bar
 var appTitle = topBar.addWidget("com.github.antroids.application-title-bar");
-appTitle.currentConfigGroup = ["Configuration", "Appearance"];
+appTitle.currentConfigGroup = ["Appearance"];
 appTitle.writeConfig("widgetButtonsAuroraeTheme", "MacGoldenGate-Dark");
 appTitle.writeConfig("widgetElements", "windowTitle");
 appTitle.writeConfig("windowTitleHideEmpty", false);
@@ -30,7 +29,7 @@ appTitle.writeConfig("windowTitleFontSize", 10);
 
 // Center: Flexible Expanding Spacer
 var spacer = topBar.addWidget("org.kde.plasma.panelspacer");
-spacer.currentConfigGroup = ["Configuration", "General"];
+spacer.currentConfigGroup = ["General"];
 spacer.writeConfig("expanding", true);
 
 // Right: Clean macOS 27 System Tray (Wi-Fi & Battery visible; clutter tucked in overflow)
@@ -42,7 +41,7 @@ tray.writeConfig("iconSpacing", 4);
 
 // Right: macOS Control Center (KdeControlStation)
 var cc = topBar.addWidget("KdeControlStation");
-cc.currentConfigGroup = ["Configuration", "Appearance"];
+cc.currentConfigGroup = ["Appearance"];
 cc.writeConfig("darkGlobalTheme", "com.macos.goldengate.dark");
 cc.writeConfig("darkTheme", "MacGoldenGateDark");
 cc.writeConfig("lightGlobalTheme", "com.macos.goldengate.light");
@@ -54,7 +53,7 @@ cc.writeConfig("animations", true);
 
 // Far Right: macOS Date & Time ("Mon Dec 7  2:53 PM")
 var clock = topBar.addWidget("org.kde.plasma.digitalclock");
-clock.currentConfigGroup = ["Configuration", "Appearance"];
+clock.currentConfigGroup = ["Appearance"];
 clock.writeConfig("showDate", true);
 clock.writeConfig("dateDisplayFormat", 1);
 clock.writeConfig("dateFormat", "custom");
@@ -73,7 +72,7 @@ dock.opacity = "translucent";
 
 dock.addWidget("org.kde.plasma.kickoff");
 var tasks = dock.addWidget("org.kde.plasma.icontasks");
-tasks.currentConfigGroup = ["Configuration", "General"];
+tasks.currentConfigGroup = ["General"];
 tasks.writeConfig("showOnlyCurrentDesktop", false);
 tasks.writeConfig("showOnlyCurrentScreen", false);
 tasks.writeConfig("showOnlyCurrentActivity", false);
