@@ -12,6 +12,8 @@ ICONS_REPO="https://github.com/vinceliuice/MacTahoe-icon-theme.git"
 
 MODE="dark"
 INSTALL_DEPS=true
+INSTALL_SDDM=true
+APPLY_LAYOUT=true
 RELOAD_PLASMA=true
 DRY_RUN=false
 TMP_CLONE=""
@@ -38,7 +40,9 @@ Usage:
 Options:
   --dark          Install & apply macOS Golden Gate Dark (default)
   --light         Install & apply macOS Golden Gate Light
-  --no-deps       Skip system package installation (kvantum, git, curl, rsync)
+  --keep-layout   Keep your current Plasma panels (do not apply macOS Top Bar + Dock layout)
+  --no-sddm       Skip SDDM Login Screen theme installation
+  --no-deps       Skip sudo package installation (also skips SDDM)
   --no-reload     Do not restart plasmashell / reconfigure KWin at the end
   --dry-run       Check environment & show planned steps without changing files
   -h, --help      Show this help message
@@ -47,13 +51,15 @@ EOF
 
 for arg in "$@"; do
     case "$arg" in
-        --dark)      MODE="dark" ;;
-        --light)     MODE="light" ;;
-        --no-deps)   INSTALL_DEPS=false ;;
-        --no-reload) RELOAD_PLASMA=false ;;
-        --dry-run)   DRY_RUN=true ;;
-        -h|--help)   usage; exit 0 ;;
-        *)           err "Unknown option: $arg"; usage; exit 1 ;;
+        --dark)        MODE="dark" ;;
+        --light)       MODE="light" ;;
+        --keep-layout) APPLY_LAYOUT=false ;;
+        --no-sddm)     INSTALL_SDDM=false ;;
+        --no-deps)     INSTALL_DEPS=false; INSTALL_SDDM=false ;;
+        --no-reload)   RELOAD_PLASMA=false ;;
+        --dry-run)     DRY_RUN=true ;;
+        -h|--help)     usage; exit 0 ;;
+        *)             err "Unknown option: $arg"; usage; exit 1 ;;
     esac
 done
 
@@ -64,6 +70,24 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# Helper: create or update key=value inside [Settings] of an INI file
+set_ini_key() {
+    local file="$1" key="$2" val="$3"
+    mkdir -p "$(dirname "$file")"
+    if [[ ! -f "$file" ]]; then
+        printf "[Settings]\n%s=%s\n" "$key" "$val" > "$file"
+        return
+    fi
+    if ! grep -q '^\[Settings\]' "$file"; then
+        printf "\n[Settings]\n" >> "$file"
+    fi
+    if grep -q "^${key}=" "$file"; then
+        sed -i "s|^${key}=.*|${key}=${val}|" "$file"
+    else
+        printf "%s=%s\n" "$key" "$val" >> "$file"
+    fi
+}
+
 # ------------------------------------------------------------------------------
 # 1. Verify KDE Plasma 6 environment
 # ------------------------------------------------------------------------------
@@ -73,7 +97,7 @@ if ! command -v kwriteconfig6 >/dev/null 2>&1; then
     exit 1
 fi
 PLASMA_VER="$(plasmashell --version 2>/dev/null | head -n1 || echo 'Plasma 6')"
-ok "Detected: ${PLASMA_VER} (mode: ${MODE})"
+ok "Detected: ${PLASMA_VER} (mode: ${MODE}, layout: ${APPLY_LAYOUT}, sddm: ${INSTALL_SDDM})"
 
 # ------------------------------------------------------------------------------
 # 2. Locate or clone repository (supports curl | bash one-liner!)
@@ -100,36 +124,38 @@ if [[ -z "$SCRIPT_DIR" ]]; then
 fi
 
 if [[ "$DRY_RUN" == true ]]; then
-    info "[DRY RUN] Would install dependencies (enabled=${INSTALL_DEPS}), back up configs, install all 10 Plasma Appearance categories + KWin + GTK3/4 + Konsole + Flatpak overrides, and apply mode=${MODE}."
+    info "[DRY RUN] Would install deps=${INSTALL_DEPS}, sddm=${INSTALL_SDDM}, layout=${APPLY_LAYOUT}, back up configs, install all 10 Plasma Appearance categories + KWin + GTK3/4 + Konsole + Flatpak overrides, and apply mode=${MODE}."
     ok "Dry run passed!"
     exit 0
 fi
 
 # ------------------------------------------------------------------------------
-# 3. Install System Dependencies (Kvantum, git, curl, rsync)
+# 3. Install System Dependencies (Kvantum, git, curl, rsync, Inter font fallback)
 # ------------------------------------------------------------------------------
 install_system_deps() {
-    local need_kvantum=false
-    if ! command -v kvantummanager >/dev/null 2>&1; then
-        need_kvantum=true
-    fi
-    if [[ "$need_kvantum" == false ]] && command -v git >/dev/null 2>&1 && command -v curl >/dev/null 2>&1 && command -v rsync >/dev/null 2>&1; then
-        ok "All system dependencies already installed (kvantum, git, curl, rsync)."
+    local need_kvantum=false need_font=false
+    command -v kvantummanager >/dev/null 2>&1 || need_kvantum=true
+    fc-list : family 2>/dev/null | grep -qiE "SF Pro|Inter" || need_font=true
+
+    if [[ "$need_kvantum" == false && "$need_font" == false ]] && command -v git >/dev/null 2>&1 && command -v curl >/dev/null 2>&1 && command -v rsync >/dev/null 2>&1; then
+        ok "All system dependencies already installed (kvantum, fonts, git, curl, rsync)."
         return 0
     fi
 
-    info "Installing required system dependencies (kvantum, git, curl, rsync)..."
+    info "Installing required system dependencies (kvantum, fonts, git, curl, rsync)..."
     if command -v apt-get >/dev/null 2>&1; then
         sudo apt-get update -qq
-        sudo apt-get install -y qt6-style-kvantum qt6-style-kvantum-themes git curl rsync || \
+        sudo apt-get install -y qt6-style-kvantum qt6-style-kvantum-themes fonts-inter git curl rsync || \
         sudo apt-get install -y qt6-style-kvantum git curl rsync || \
         warn "Could not install qt6-style-kvantum via apt; install Kvantum manually if needed."
     elif command -v pacman >/dev/null 2>&1; then
-        sudo pacman -Sy --needed --noconfirm kvantum kvantum-qt5 git curl rsync || \
+        sudo pacman -Sy --needed --noconfirm kvantum kvantum-qt5 inter-font git curl rsync || \
         sudo pacman -Sy --needed --noconfirm kvantum git curl rsync
     elif command -v dnf >/dev/null 2>&1; then
+        sudo dnf install -y kvantum rsms-inter-fonts git curl rsync || \
         sudo dnf install -y kvantum git curl rsync
     elif command -v zypper >/dev/null 2>&1; then
+        sudo zypper install -y kvantum-manager kvantum-qt6 inter-fonts git curl rsync || \
         sudo zypper install -y kvantum-manager kvantum-qt6 git curl rsync
     else
         warn "Unknown package manager. Please ensure Kvantum (Qt6), git, curl, and rsync are installed."
@@ -148,8 +174,8 @@ fi
 BACKUP_DIR="$HOME/.config/goldengate-backup"
 mkdir -p "$BACKUP_DIR"
 for rel in kwinrc plasmashellrc kdeglobals plasmarc kscreenlockerrc ksplashrc krunnerrc \
-           plasma-org.kde.plasma.desktop-appletsrc gtk-3.0/settings.ini gtk-4.0/settings.ini \
-           Kvantum/kvantum.kvconfig; do
+           konsolerc plasma-org.kde.plasma.desktop-appletsrc \
+           gtk-3.0/settings.ini gtk-4.0/settings.ini Kvantum/kvantum.kvconfig; do
     src="$HOME/.config/$rel"
     dst="$BACKUP_DIR/${rel//\//_}"
     if [[ -f "$src" && ! -f "$dst" ]]; then
@@ -196,6 +222,15 @@ cp -a "$SCRIPT_DIR/kwin/scripts/"* "$HOME/.local/share/kwin/scripts/"
 cp -a "$SCRIPT_DIR/kwin/tabbox/"* "$HOME/.local/share/kwin/tabbox/"
 cp -a "$SCRIPT_DIR/bin/golden-gate-glass" "$HOME/.local/bin/golden-gate-glass"
 chmod +x "$HOME/.local/bin/golden-gate-glass"
+
+# Ensure ~/.local/bin is in PATH for golden-gate-glass CLI
+if [[ ":$PATH:" != *":$HOME/.local/bin:"* ]]; then
+    for rcfile in "$HOME/.bashrc" "$HOME/.zshrc"; do
+        if [[ -f "$rcfile" ]] && ! grep -q '\.local/bin' "$rcfile"; then
+            printf '\nexport PATH="$HOME/.local/bin:$PATH"\n' >> "$rcfile"
+        fi
+    done
+fi
 
 ok "Core macOS 27 Golden Gate assets installed."
 
@@ -253,7 +288,26 @@ done
 ok "MacGoldenGate-dark & MacGoldenGate-light icon themes ready."
 
 # ------------------------------------------------------------------------------
-# 8. Apply Theme, KWin, Fonts, KRunner, Lock Screen, GTK3/4, Konsole & Flatpak
+# 8. Install SDDM Login Screen Theme (Category #10)
+# ------------------------------------------------------------------------------
+if [[ "$INSTALL_SDDM" == true && -d "$SCRIPT_DIR/sddm/MacGoldenGate-Dark" && -d "/usr/share/sddm/themes" ]]; then
+    info "Installing SDDM Login Screen theme (MacGoldenGate-Dark)..."
+    if sudo mkdir -p /usr/share/sddm/themes/MacGoldenGate-Dark /etc/sddm.conf.d && \
+       sudo cp -a "$SCRIPT_DIR/sddm/MacGoldenGate-Dark/." /usr/share/sddm/themes/MacGoldenGate-Dark/ && \
+       printf "[Theme]\nCurrent=MacGoldenGate-Dark\n" | sudo tee /etc/sddm.conf.d/goldengate.conf >/dev/null; then
+        ok "SDDM Login Screen set to MacGoldenGate-Dark."
+    else
+        warn "Could not configure SDDM (sudo required). Skipping SDDM."
+    fi
+fi
+
+# Refresh Plasma plugin/theme cache before applying
+if command -v kbuildsycoca6 >/dev/null 2>&1; then
+    kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
+fi
+
+# ------------------------------------------------------------------------------
+# 9. Apply All 10 Plasma Appearance Categories + Layout, KWin, Fonts, GTK, Konsole
 # ------------------------------------------------------------------------------
 if [[ "$MODE" == "light" ]]; then
     LNF="com.macos.goldengate.light"
@@ -273,7 +327,13 @@ fi
 
 info "Applying Global Theme (${LNF}) and all 10 Appearance categories..."
 kwriteconfig6 --file "$HOME/.config/Kvantum/kvantum.kvconfig" --group General --key theme "$KV_THEME"
-plasma-apply-lookandfeel -a "$LNF" 2>/dev/null || true
+
+if [[ "$APPLY_LAYOUT" == true ]]; then
+    plasma-apply-lookandfeel -a "$LNF" --resetLayout 2>/dev/null || plasma-apply-lookandfeel -a "$LNF" 2>/dev/null || true
+else
+    plasma-apply-lookandfeel -a "$LNF" 2>/dev/null || true
+fi
+
 plasma-apply-colorscheme "$COLOR_SCHEME" 2>/dev/null || true
 plasma-apply-cursortheme macOS27-GoldenGate 2>/dev/null || true
 plasma-apply-wallpaperimage "$WP_IMG" 2>/dev/null || true
@@ -284,18 +344,33 @@ kwriteconfig6 --file ksplashrc --group KSplash --key Engine KSplashQML
 kwriteconfig6 --file ksplashrc --group KSplash --key Theme "$LNF"
 kwriteconfig6 --file kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.image --group General --key Image "file://${WP_IMG}"
 
-# Typography (use SF Pro if installed)
-if fc-list : family 2>/dev/null | grep -qi "SF Pro Display"; then
-    kwriteconfig6 --file kdeglobals --group WM --key activeFont "SF Pro Display,10,-1,5,600,0,0,0,0,0"
-fi
+# Typography (SF Pro if installed, otherwise Inter fallback)
+UI_FONT="Inter"
+TITLE_FONT="Inter"
 if fc-list : family 2>/dev/null | grep -qi "SF Pro Text"; then
-    kwriteconfig6 --file kdeglobals --group General --key font "SF Pro Text,10,-1,5,50,0,0,0,0,0"
-    kwriteconfig6 --file kdeglobals --group General --key menuFont "SF Pro Text,10,-1,5,50,0,0,0,0,0"
-    kwriteconfig6 --file kdeglobals --group General --key toolBarFont "SF Pro Text,10,-1,5,50,0,0,0,0,0"
-    kwriteconfig6 --file kdeglobals --group General --key smallestReadableFont "SF Pro Text,9,-1,5,50,0,0,0,0,0"
-else
-    warn "SF Pro fonts not detected. Install Apple SF Pro fonts for 100% authentic macOS typography."
+    UI_FONT="SF Pro Text"
 fi
+if fc-list : family 2>/dev/null | grep -qi "SF Pro Display"; then
+    TITLE_FONT="SF Pro Display"
+fi
+if fc-list : family 2>/dev/null | grep -qiE "SF Pro|Inter"; then
+    kwriteconfig6 --file kdeglobals --group General --key font "${UI_FONT},10,-1,5,50,0,0,0,0,0"
+    kwriteconfig6 --file kdeglobals --group General --key menuFont "${UI_FONT},10,-1,5,50,0,0,0,0,0"
+    kwriteconfig6 --file kdeglobals --group General --key toolBarFont "${UI_FONT},10,-1,5,50,0,0,0,0,0"
+    kwriteconfig6 --file kdeglobals --group General --key smallestReadableFont "${UI_FONT},9,-1,5,50,0,0,0,0,0"
+    kwriteconfig6 --file kdeglobals --group WM --key activeFont "${TITLE_FONT},10,-1,5,600,0,0,0,0,0"
+fi
+
+# Konsole Default Liquid Glass Profile
+cat > "$HOME/.local/share/konsole/MacGoldenGate.profile" <<EOF
+[Appearance]
+ColorScheme=MacGoldenGateDark
+
+[General]
+Name=macOS Golden Gate
+Parent=FALLBACK/
+EOF
+kwriteconfig6 --file konsolerc --group "Desktop Entry" --key DefaultProfile "MacGoldenGate.profile"
 
 # KWin Liquid Glass Blur, Physics Animations & Macsimize
 kwriteconfig6 --file kwinrc --group Plugins --key blurEnabled true
@@ -314,17 +389,17 @@ kwriteconfig6 --file kwinrc --group Effect-diminactive --key DimDesktop false
 # KRunner Centered Floating Spotlight ("Search or Ask")
 kwriteconfig6 --file krunnerrc --group General --key FreeFloating true
 
-# GTK3 & GTK4 Overrides
+# GTK3 & GTK4 Settings & CSS Overrides (works even on brand-new machines!)
 cp -a "$SCRIPT_DIR/gtk/gtk3-goldengate.css" "$HOME/.config/gtk-3.0/gtk.css"
 for gtk_ver in gtk-3.0 gtk-4.0; do
     ini="$HOME/.config/$gtk_ver/settings.ini"
-    if [[ -f "$ini" ]]; then
-        sed -i "s/^gtk-application-prefer-dark-theme=.*/gtk-application-prefer-dark-theme=${GTK_DARK}/" "$ini"
-        sed -i "s/^gtk-cursor-theme-name=.*/gtk-cursor-theme-name=macOS27-GoldenGate/" "$ini"
-        sed -i "s/^gtk-icon-theme-name=.*/gtk-icon-theme-name=${ICON_THEME}/" "$ini"
-        sed -i "s/^gtk-sound-theme-name=.*/gtk-sound-theme-name=MacGoldenGate/" "$ini"
-        sed -i "s/^gtk-menu-images=.*/gtk-menu-images=false/" "$ini"
-    fi
+    set_ini_key "$ini" "gtk-application-prefer-dark-theme" "$GTK_DARK"
+    set_ini_key "$ini" "gtk-cursor-theme-name" "macOS27-GoldenGate"
+    set_ini_key "$ini" "gtk-icon-theme-name" "$ICON_THEME"
+    set_ini_key "$ini" "gtk-sound-theme-name" "MacGoldenGate"
+    set_ini_key "$ini" "gtk-decoration-layout" "close,minimize,maximize:"
+    set_ini_key "$ini" "gtk-font-name" "${UI_FONT}, 10"
+    [[ "$gtk_ver" == "gtk-3.0" ]] && set_ini_key "$ini" "gtk-menu-images" "false"
 done
 
 gtk4_css="$HOME/.config/gtk-4.0/gtk.css"
@@ -344,7 +419,7 @@ if command -v flatpak >/dev/null 2>&1; then
 fi
 
 # ------------------------------------------------------------------------------
-# 9. Reload KWin & Plasma Shell
+# 10. Reload KWin & Plasma Shell
 # ------------------------------------------------------------------------------
 if [[ "$RELOAD_PLASMA" == true ]]; then
     info "Reloading KWin and Plasma Shell..."
@@ -353,7 +428,7 @@ if [[ "$RELOAD_PLASMA" == true ]]; then
 fi
 
 echo ""
-ok "macOS 27 Golden Gate (${MODE}) installed successfully!"
+ok "macOS 27 Golden Gate (${MODE}) installed successfully — ALL 10 Appearance categories configured!"
 echo "  -> Control Liquid Glass transparency anytime with:"
 echo "       golden-gate-glass clear | balanced | tinted | opaque"
 echo "       golden-gate-glass dark | light"

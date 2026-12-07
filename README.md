@@ -23,10 +23,12 @@ Or clone and run with options:
 git clone https://github.com/elblasy33/macOS-GoldenGate-KDE.git
 cd macOS-GoldenGate-KDE
 chmod +x install.sh
-./install.sh            # Dark mode (default)
-./install.sh --light    # Light mode
-./install.sh --no-deps  # Skip sudo package installation
-./install.sh --dry-run  # Check environment without modifying anything
+./install.sh               # Dark mode + macOS Top Bar & Floating Dock + SDDM (default)
+./install.sh --light       # Light mode
+./install.sh --keep-layout # Keep your existing panels
+./install.sh --no-sddm     # Skip SDDM Login Screen theme
+./install.sh --no-deps     # Skip sudo package & SDDM installation
+./install.sh --dry-run     # Check environment without modifying anything
 ```
 
 To revert everything and restore your previous KDE Plasma configuration:

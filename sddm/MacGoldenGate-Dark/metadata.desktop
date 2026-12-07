@@ -1,0 +1,13 @@
+[SddmGreeterTheme]
+Name=macOS Golden Gate Dark
+Description=macOS 27 Golden Gate Dark SDDM Login Theme (Qt6)
+Author=elblasy33 (based on linuxscoop & zayronxio)
+Copyright=(c) 2026
+License=GPLv3
+Type=sddm-theme
+Version=1.0
+Screenshot=screenshot.png
+MainScript=Main.qml
+ConfigFile=theme.conf
+Theme-Id=MacGoldenGate-Dark
+QtVersion=6
