@@ -154,6 +154,81 @@ PlasmoidItem {
                         }
                     }
 
+                    // Lazy-loaded live Wayland window thumbnail (only streams while hovered!)
+                    Loader {
+                        id: thumbLoader
+                        active: tipArea.containsMouse && root.thumbnailsEnabled && !model.IsLauncher && model.WinIdList && model.WinIdList.length > 0
+                        sourceComponent: thumbPreviewComponent
+                    }
+
+                    Component {
+                        id: thumbPreviewComponent
+                        ColumnLayout {
+                            spacing: 8
+                            Layout.margins: 8
+                            implicitWidth: 248
+
+                            RowLayout {
+                                spacing: 8
+                                Layout.fillWidth: true
+                                Kirigami.Icon {
+                                    source: model.decoration
+                                    Layout.preferredWidth: 18
+                                    Layout.preferredHeight: 18
+                                }
+                                QQC2.Label {
+                                    text: model.display || model.AppName || ""
+                                    elide: Text.ElideRight
+                                    font.weight: Font.Medium
+                                    Layout.fillWidth: true
+                                }
+                                QQC2.ToolButton {
+                                    icon.name: "window-close"
+                                    implicitWidth: 22
+                                    implicitHeight: 22
+                                    onClicked: tasksModel.requestClose(tasksModel.makeModelIndex(taskDelegate.index))
+                                }
+                            }
+
+                            Rectangle {
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 140
+                                radius: 10
+                                color: "#1a1c22"
+                                border.color: "#33FFFFFF"
+                                border.width: 1
+                                clip: true
+
+                                TaskManager.ScreencastingRequest {
+                                    id: scReq
+                                    uuid: (model.WinIdList && model.WinIdList.length > 0) ? String(model.WinIdList[0]) : ""
+                                }
+
+                                PipeWire.PipeWireSourceItem {
+                                    anchors.fill: parent
+                                    anchors.margins: 2
+                                    nodeId: scReq.nodeId
+                                    visible: scReq.nodeId > 0
+                                }
+
+                                Kirigami.Icon {
+                                    anchors.centerIn: parent
+                                    width: 48
+                                    height: 48
+                                    source: model.decoration
+                                    visible: scReq.nodeId === 0
+                                    opacity: 0.75
+                                }
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: tasksModel.requestActivate(tasksModel.makeModelIndex(taskDelegate.index))
+                                }
+                            }
+                        }
+                    }
+
                     // Tooltip + Optional Live Wayland Window Thumbnail Preview
                     PlasmaCore.ToolTipArea {
                         id: tipArea
@@ -162,78 +237,7 @@ PlasmoidItem {
                         mainText: model.display || ""
                         subText: model.AppName && model.AppName !== model.display ? model.AppName : ""
                         icon: model.decoration
-
-                        mainItem: root.thumbnailsEnabled && !model.IsLauncher && model.WinIdList && model.WinIdList.length > 0
-                            ? thumbPreviewComponent
-                            : null
-
-                        Component {
-                            id: thumbPreviewComponent
-                            ColumnLayout {
-                                spacing: 8
-                                Layout.margins: 8
-                                implicitWidth: 248
-
-                                RowLayout {
-                                    spacing: 8
-                                    Layout.fillWidth: true
-                                    Kirigami.Icon {
-                                        source: model.decoration
-                                        Layout.preferredWidth: 18
-                                        Layout.preferredHeight: 18
-                                    }
-                                    QQC2.Label {
-                                        text: model.display || model.AppName || ""
-                                        elide: Text.ElideRight
-                                        font.weight: Font.Medium
-                                        Layout.fillWidth: true
-                                    }
-                                    QQC2.ToolButton {
-                                        icon.name: "window-close"
-                                        implicitWidth: 22
-                                        implicitHeight: 22
-                                        onClicked: tasksModel.requestClose(tasksModel.makeModelIndex(taskDelegate.index))
-                                    }
-                                }
-
-                                Rectangle {
-                                    Layout.fillWidth: true
-                                    Layout.preferredHeight: 140
-                                    radius: 10
-                                    color: "#1a1c22"
-                                    border.color: "#33FFFFFF"
-                                    border.width: 1
-                                    clip: true
-
-                                    TaskManager.ScreencastingRequest {
-                                        id: scReq
-                                        uuid: (model.WinIdList && model.WinIdList.length > 0) ? String(model.WinIdList[0]) : ""
-                                    }
-
-                                    PipeWire.PipeWireSourceItem {
-                                        anchors.fill: parent
-                                        anchors.margins: 2
-                                        nodeId: scReq.nodeId
-                                        visible: scReq.nodeId > 0
-                                    }
-
-                                    Kirigami.Icon {
-                                        anchors.centerIn: parent
-                                        width: 48
-                                        height: 48
-                                        source: model.decoration
-                                        visible: scReq.nodeId === 0
-                                        opacity: 0.75
-                                    }
-
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: tasksModel.requestActivate(tasksModel.makeModelIndex(taskDelegate.index))
-                                    }
-                                }
-                            }
-                        }
+                        mainItem: thumbLoader.item
 
                         MouseArea {
                             anchors.fill: parent
