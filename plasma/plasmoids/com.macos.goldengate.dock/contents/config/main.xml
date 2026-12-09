@@ -9,12 +9,21 @@
       <default>40</default>
     </entry>
     <entry name="maxScale" type="Double">
-      <default>1.42</default>
+      <default>1.45</default>
+    </entry>
+    <entry name="zoomRange" type="Double">
+      <default>2.6</default>
+    </entry>
+    <entry name="animDuration" type="Int">
+      <default>110</default>
     </entry>
     <entry name="iconSpacing" type="Int">
       <default>6</default>
     </entry>
     <entry name="enableBounce" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="showThumbnails" type="Bool">
       <default>true</default>
     </entry>
     <entry name="launchers" type="StringList">

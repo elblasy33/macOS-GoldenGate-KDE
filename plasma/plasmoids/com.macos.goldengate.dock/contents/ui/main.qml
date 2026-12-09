@@ -1,9 +1,11 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls as QQC2
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import org.kde.kirigami as Kirigami
 import org.kde.taskmanager as TaskManager
+import org.kde.pipewire as PipeWire
 
 PlasmoidItem {
     id: root
@@ -11,10 +13,17 @@ PlasmoidItem {
     preferredRepresentation: fullRepresentation
 
     readonly property int baseIconSize: Plasmoid.configuration.iconSize || 40
-    readonly property real maxZoom: Plasmoid.configuration.maxScale || 1.42
+    readonly property real maxZoom: Plasmoid.configuration.maxScale || 1.45
+    readonly property real zoomRangeIcons: Plasmoid.configuration.zoomRange || 2.6
+    readonly property int animMs: Plasmoid.configuration.animDuration || 110
     readonly property int baseSpacing: Plasmoid.configuration.iconSpacing !== undefined ? Plasmoid.configuration.iconSpacing : 6
     readonly property bool bounceEnabled: Plasmoid.configuration.enableBounce !== undefined ? Plasmoid.configuration.enableBounce : true
-    property int hoveredIndex: -1
+    readonly property bool thumbnailsEnabled: Plasmoid.configuration.showThumbnails !== undefined ? Plasmoid.configuration.showThumbnails : true
+
+    // Continuous cursor X tracking across the entire Dock for silky cosine-wave magnification
+    property bool mouseInside: false
+    property real dockMouseX: -1000
+    readonly property real effectRadius: Math.max(60, (baseIconSize + baseSpacing) * zoomRangeIcons)
 
     TaskManager.TasksModel {
         id: tasksModel
@@ -32,11 +41,26 @@ PlasmoidItem {
 
     fullRepresentation: Item {
         id: dockContainer
-        Layout.minimumWidth: taskRow.implicitWidth + 12
-        Layout.preferredWidth: taskRow.implicitWidth + 12
+        Layout.minimumWidth: taskRow.implicitWidth + 14
+        Layout.preferredWidth: taskRow.implicitWidth + 14
         Layout.minimumHeight: root.baseIconSize + 10
         Layout.preferredHeight: root.baseIconSize + 10
         clip: false
+
+        // Continuous hover tracker across the whole row (prevents gaps/snapping between icons)
+        HoverHandler {
+            id: rowHover
+            onHoveredChanged: {
+                root.mouseInside = hovered
+                if (!hovered) root.dockMouseX = -1000
+            }
+            onPointChanged: {
+                if (hovered) {
+                    var pt = taskRow.mapFromItem(dockContainer, point.position.x, point.position.y)
+                    root.dockMouseX = pt.x
+                }
+            }
+        }
 
         Row {
             id: taskRow
@@ -52,19 +76,20 @@ PlasmoidItem {
                     required property int index
                     required property var model
 
-                    // Parabolic macOS Dock magnification based on distance from hovered icon
-                    readonly property int dist: root.hoveredIndex < 0 ? 99 : Math.abs(index - root.hoveredIndex)
-                    readonly property real targetScale: {
-                        if (dist === 0) return root.maxZoom
-                        if (dist === 1) return 1.0 + (root.maxZoom - 1.0) * 0.52
-                        if (dist === 2) return 1.0 + (root.maxZoom - 1.0) * 0.18
-                        return 1.0
-                    }
+                    // Smooth continuous cosine-squared bell curve based on exact pixel distance
+                    readonly property real itemCenterX: x + width * 0.5
+                    readonly property real normDist: root.mouseInside
+                        ? Math.min(1.0, Math.abs(root.dockMouseX - itemCenterX) / root.effectRadius)
+                        : 1.0
+                    readonly property real wave: root.mouseInside ? Math.cos(normDist * Math.PI * 0.5) : 0.0
+                    readonly property real targetScale: root.maxZoom <= 1.01
+                        ? 1.0
+                        : 1.0 + (root.maxZoom - 1.0) * (wave * wave)
 
                     property real iconScale: targetScale
                     Behavior on iconScale {
                         NumberAnimation {
-                            duration: 150
+                            duration: root.animMs
                             easing.type: Easing.OutCubic
                         }
                     }
@@ -72,12 +97,12 @@ PlasmoidItem {
                     width: Math.round(root.baseIconSize * iconScale)
                     height: root.baseIconSize + 8
 
-                    // Upward macOS Dock lift + launch bounce
+                    // Upward macOS launch bounce
                     property real bounceOffset: 0
                     SequentialAnimation {
                         id: bounceAnim
-                        NumberAnimation { target: taskDelegate; property: "bounceOffset"; to: -14; duration: 130; easing.type: Easing.OutQuad }
-                        NumberAnimation { target: taskDelegate; property: "bounceOffset"; to: 0; duration: 150; easing.type: Easing.OutBounce }
+                        NumberAnimation { target: taskDelegate; property: "bounceOffset"; to: -15; duration: 135; easing.type: Easing.OutQuad }
+                        NumberAnimation { target: taskDelegate; property: "bounceOffset"; to: 0; duration: 170; easing.type: Easing.OutBounce }
                     }
 
                     Kirigami.Icon {
@@ -96,38 +121,130 @@ PlasmoidItem {
                         id: runningDot
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.bottom: parent.bottom
-                        anchors.bottomMargin: 0
                         width: model.IsActive ? 10 : 4
                         height: 4
                         radius: 2
                         visible: !model.IsLauncher
-                        color: model.IsActive ? "#FFFFFF" : "#A0FFFFFF"
+                        color: model.IsActive ? "#FFFFFF" : "#A6FFFFFF"
                         Behavior on width {
-                            NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
+                            NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
                         }
                     }
 
-                    // Floating macOS tooltip pill above hovered icon
+                    // Right-click macOS context menu
+                    QQC2.Menu {
+                        id: ctxMenu
+                        QQC2.MenuItem {
+                            text: "New Window"
+                            icon.name: "window-new"
+                            onTriggered: tasksModel.requestNewInstance(tasksModel.makeModelIndex(taskDelegate.index))
+                        }
+                        QQC2.MenuItem {
+                            text: model.IsMinimized ? "Restore Window" : "Minimize"
+                            visible: !model.IsLauncher
+                            icon.name: "window-minimize"
+                            onTriggered: tasksModel.requestToggleMinimized(tasksModel.makeModelIndex(taskDelegate.index))
+                        }
+                        QQC2.MenuSeparator { visible: !model.IsLauncher }
+                        QQC2.MenuItem {
+                            text: "Close"
+                            visible: !model.IsLauncher
+                            icon.name: "window-close"
+                            onTriggered: tasksModel.requestClose(tasksModel.makeModelIndex(taskDelegate.index))
+                        }
+                    }
+
+                    // Tooltip + Optional Live Wayland Window Thumbnail Preview
                     PlasmaCore.ToolTipArea {
+                        id: tipArea
                         anchors.fill: parent
+                        interactive: root.thumbnailsEnabled && !model.IsLauncher
                         mainText: model.display || ""
                         subText: model.AppName && model.AppName !== model.display ? model.AppName : ""
                         icon: model.decoration
 
-                        MouseArea {
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                        mainItem: root.thumbnailsEnabled && !model.IsLauncher && model.WinIdList && model.WinIdList.length > 0
+                            ? thumbPreviewComponent
+                            : null
 
-                            onEntered: root.hoveredIndex = taskDelegate.index
-                            onExited: {
-                                if (root.hoveredIndex === taskDelegate.index) {
-                                    root.hoveredIndex = -1
+                        Component {
+                            id: thumbPreviewComponent
+                            ColumnLayout {
+                                spacing: 8
+                                Layout.margins: 8
+                                implicitWidth: 248
+
+                                RowLayout {
+                                    spacing: 8
+                                    Layout.fillWidth: true
+                                    Kirigami.Icon {
+                                        source: model.decoration
+                                        Layout.preferredWidth: 18
+                                        Layout.preferredHeight: 18
+                                    }
+                                    QQC2.Label {
+                                        text: model.display || model.AppName || ""
+                                        elide: Text.ElideRight
+                                        font.weight: Font.Medium
+                                        Layout.fillWidth: true
+                                    }
+                                    QQC2.ToolButton {
+                                        icon.name: "window-close"
+                                        implicitWidth: 22
+                                        implicitHeight: 22
+                                        onClicked: tasksModel.requestClose(tasksModel.makeModelIndex(taskDelegate.index))
+                                    }
+                                }
+
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 140
+                                    radius: 10
+                                    color: "#1a1c22"
+                                    border.color: "#33FFFFFF"
+                                    border.width: 1
+                                    clip: true
+
+                                    TaskManager.ScreencastingRequest {
+                                        id: scReq
+                                        uuid: (model.WinIdList && model.WinIdList.length > 0) ? String(model.WinIdList[0]) : ""
+                                    }
+
+                                    PipeWire.PipeWireSourceItem {
+                                        anchors.fill: parent
+                                        anchors.margins: 2
+                                        nodeId: scReq.nodeId
+                                        visible: scReq.nodeId > 0
+                                    }
+
+                                    Kirigami.Icon {
+                                        anchors.centerIn: parent
+                                        width: 48
+                                        height: 48
+                                        source: model.decoration
+                                        visible: scReq.nodeId === 0
+                                        opacity: 0.75
+                                    }
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: tasksModel.requestActivate(tasksModel.makeModelIndex(taskDelegate.index))
+                                    }
                                 }
                             }
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
 
                             onClicked: (mouse) => {
                                 var idx = tasksModel.makeModelIndex(taskDelegate.index)
+                                if (mouse.button === Qt.RightButton) {
+                                    ctxMenu.popup()
+                                    return
+                                }
                                 if (mouse.button === Qt.MiddleButton) {
                                     if (root.bounceEnabled) bounceAnim.restart()
                                     tasksModel.requestNewInstance(idx)

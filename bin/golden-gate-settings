@@ -75,8 +75,11 @@ STRINGS = {
         "dock": "Dock & Icon Magnification",
         "dock_size": "Dock Icon Size",
         "dock_zoom": "Hover Magnification",
+        "dock_range": "Wave Spread Radius (x10 icons)",
+        "dock_anim": "Animation Smoothness",
         "dock_space": "Icon Spacing",
         "dock_bounce": "Enable macOS launch bounce animation on click",
+        "dock_thumbs": "Show live miniature window thumbnail preview on hover",
         "apply_dock": "Apply Dock Settings",
         "firefox": "Firefox Safari Liquid Glass Theme",
         "ff_apply": "Apply Firefox Safari Glass",
@@ -117,8 +120,11 @@ STRINGS = {
         "dock": "الـ Dock وتكبير الأيقونات (Magnification)",
         "dock_size": "حجم الأيقونات",
         "dock_zoom": "قوة التكبير عند المرور (100% = إيقاف)",
+        "dock_range": "انتشار موجة التكبير (×10 أيقونة)",
+        "dock_anim": "نعومة الحركة (مللي ثانية)",
         "dock_space": "المسافة بين الأيقونات",
         "dock_bounce": "تفعيل حركة النطة (Launch Bounce) عند فتح البرامج",
+        "dock_thumbs": "عرض صورة مصغرة حية للنافذة المفتوحة عند المرور (اختياري)",
         "apply_dock": "تطبيق إعدادات الـ Dock",
         "firefox": "ثيم Firefox (Safari Liquid Glass)",
         "ff_apply": "تطبيق ثيم Firefox الزجاجي",
@@ -366,16 +372,24 @@ class GoldenGateSettings(QMainWindow):
 
         appletsrc_p = str(HOME / ".config/plasma-org.kde.plasma.desktop-appletsrc")
         cur_dsize = int(run(["kreadconfig6", "--file", appletsrc_p, "--group", "Containments", "--group", "596", "--group", "Applets", "--group", "598", "--group", "Configuration", "--group", "General", "--key", "iconSize"]).stdout.strip() or 40)
-        cur_dzoom = int(round(float(run(["kreadconfig6", "--file", appletsrc_p, "--group", "Containments", "--group", "596", "--group", "Applets", "--group", "598", "--group", "Configuration", "--group", "General", "--key", "maxScale"]).stdout.strip() or 1.42) * 100))
+        cur_dzoom = int(round(float(run(["kreadconfig6", "--file", appletsrc_p, "--group", "Containments", "--group", "596", "--group", "Applets", "--group", "598", "--group", "Configuration", "--group", "General", "--key", "maxScale"]).stdout.strip() or 1.45) * 100))
+        cur_drange = int(round(float(run(["kreadconfig6", "--file", appletsrc_p, "--group", "Containments", "--group", "596", "--group", "Applets", "--group", "598", "--group", "Configuration", "--group", "General", "--key", "zoomRange"]).stdout.strip() or 2.6) * 10))
+        cur_danim = int(run(["kreadconfig6", "--file", appletsrc_p, "--group", "Containments", "--group", "596", "--group", "Applets", "--group", "598", "--group", "Configuration", "--group", "General", "--key", "animDuration"]).stdout.strip() or 110)
         cur_dspace = int(run(["kreadconfig6", "--file", appletsrc_p, "--group", "Containments", "--group", "596", "--group", "Applets", "--group", "598", "--group", "Configuration", "--group", "General", "--key", "iconSpacing"]).stdout.strip() or 6)
         cur_dbounce = (run(["kreadconfig6", "--file", appletsrc_p, "--group", "Containments", "--group", "596", "--group", "Applets", "--group", "598", "--group", "Configuration", "--group", "General", "--key", "enableBounce"]).stdout.strip().lower() != "false")
+        cur_dthumbs = (run(["kreadconfig6", "--file", appletsrc_p, "--group", "Containments", "--group", "596", "--group", "Applets", "--group", "598", "--group", "Configuration", "--group", "General", "--key", "showThumbnails"]).stdout.strip().lower() != "false")
 
         self.sl_dsize = add_dock_slider(self.tr_map["dock_size"], 28, 64, cur_dsize, "px")
-        self.sl_dzoom = add_dock_slider(self.tr_map["dock_zoom"], 100, 180, cur_dzoom, "%")
+        self.sl_dzoom = add_dock_slider(self.tr_map["dock_zoom"], 100, 185, cur_dzoom, "%")
+        self.sl_drange = add_dock_slider(self.tr_map["dock_range"], 15, 40, cur_drange)
+        self.sl_danim = add_dock_slider(self.tr_map["dock_anim"], 60, 240, cur_danim, "ms")
         self.sl_dspace = add_dock_slider(self.tr_map["dock_space"], 2, 16, cur_dspace, "px")
         self.chk_dbounce = QCheckBox(self.tr_map["dock_bounce"])
         self.chk_dbounce.setChecked(cur_dbounce)
+        self.chk_dthumbs = QCheckBox(self.tr_map["dock_thumbs"])
+        self.chk_dthumbs.setChecked(cur_dthumbs)
         dock_card.vbox.addWidget(self.chk_dbounce)
+        dock_card.vbox.addWidget(self.chk_dthumbs)
 
         btn_dock = QPushButton(self.tr_map["apply_dock"])
         btn_dock.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -517,13 +531,18 @@ class GoldenGateSettings(QMainWindow):
         # Find every com.macos.goldengate.dock instance automatically
         matches = re.findall(r'\[Containments\]\[(\d+)\]\[Applets\]\[(\d+)\][^\[]*?plugin=com\.macos\.goldengate\.dock', txt, flags=re.S)
         scale_val = f"{self.sl_dzoom.value() / 100.0:.2f}"
+        range_val = f"{self.sl_drange.value() / 10.0:.1f}"
         bounce_val = "true" if self.chk_dbounce.isChecked() else "false"
+        thumbs_val = "true" if self.chk_dthumbs.isChecked() else "false"
         for cid, aid in matches:
             for key, val in [
                 ("iconSize", str(self.sl_dsize.value())),
                 ("maxScale", scale_val),
+                ("zoomRange", range_val),
+                ("animDuration", str(self.sl_danim.value())),
                 ("iconSpacing", str(self.sl_dspace.value())),
                 ("enableBounce", bounce_val),
+                ("showThumbnails", thumbs_val),
             ]:
                 run([
                     "kwriteconfig6", "--file", str(appletsrc_path),
