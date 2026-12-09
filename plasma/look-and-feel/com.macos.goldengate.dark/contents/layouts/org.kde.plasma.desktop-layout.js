@@ -61,7 +61,7 @@ clock.writeConfig("fontWeight", 500);
 // 2. Bottom Floating Glass Magnifying Dock (Fit Content, Dodge Windows)
 var dock = new Panel("org.kde.panel");
 dock.location = "bottom";
-dock.height = 48;
+dock.height = 58;
 dock.floating = true;
 dock.lengthMode = "fit";
 dock.hiding = "dodgewindows";

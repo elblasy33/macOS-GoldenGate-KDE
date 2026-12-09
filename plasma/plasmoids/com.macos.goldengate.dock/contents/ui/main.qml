@@ -94,24 +94,28 @@ PlasmoidItem {
                         }
                     }
 
-                    width: Math.round(root.baseIconSize * iconScale)
-                    height: root.baseIconSize + 8
+                    width: Math.round(renderedSize)
+                    height: dockContainer.height
 
-                    // Upward macOS launch bounce
+                    readonly property real maxAllowedSize: Math.max(24, dockContainer.height - 8)
+                    readonly property real renderedSize: Math.min(root.baseIconSize * iconScale, maxAllowedSize)
+                    readonly property real maxBounce: Math.max(0, maxAllowedSize - renderedSize)
+
+                    // Upward macOS launch bounce (clamped inside Wayland panel surface so never clipped!)
                     property real bounceOffset: 0
                     SequentialAnimation {
                         id: bounceAnim
-                        NumberAnimation { target: taskDelegate; property: "bounceOffset"; to: -15; duration: 135; easing.type: Easing.OutQuad }
-                        NumberAnimation { target: taskDelegate; property: "bounceOffset"; to: 0; duration: 170; easing.type: Easing.OutBounce }
+                        NumberAnimation { target: taskDelegate; property: "bounceOffset"; to: -Math.min(10, taskDelegate.maxBounce); duration: 130; easing.type: Easing.OutQuad }
+                        NumberAnimation { target: taskDelegate; property: "bounceOffset"; to: 0; duration: 160; easing.type: Easing.OutBounce }
                     }
 
                     Kirigami.Icon {
                         id: appIcon
-                        width: root.baseIconSize * taskDelegate.iconScale
-                        height: root.baseIconSize * taskDelegate.iconScale
+                        width: taskDelegate.renderedSize
+                        height: taskDelegate.renderedSize
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.bottom: runningDot.top
-                        anchors.bottomMargin: 3 - taskDelegate.bounceOffset
+                        anchors.bottomMargin: 2 - taskDelegate.bounceOffset
                         source: model.decoration
                         smooth: true
                     }
