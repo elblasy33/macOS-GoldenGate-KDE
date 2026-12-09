@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# macOS 27 Golden Gate — Automatic Light/Dark Mode Switcher
+set -euo pipefail
+
+CFG="$HOME/.config/goldengate-auto.conf"
+LIGHT_HOUR=7
+DARK_HOUR=18
+
+if [[ -f "$CFG" ]]; then
+    # shellcheck disable=SC1090
+    source "$CFG"
+fi
+
+NOW_H=$((10#$(date +%H)))
+if (( NOW_H >= LIGHT_HOUR && NOW_H < DARK_HOUR )); then
+    TARGET="light"
+    EXPECTED="com.macos.goldengate.light"
+else
+    TARGET="dark"
+    EXPECTED="com.macos.goldengate.dark"
+fi
+
+CURRENT="$(kreadconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage 2>/dev/null || true)"
+if [[ "$CURRENT" != "$EXPECTED" ]]; then
+    "$HOME/.local/bin/golden-gate-glass" "$TARGET"
+fi

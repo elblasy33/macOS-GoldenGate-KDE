@@ -1,0 +1,510 @@
+#!/usr/bin/env python3
+"""
+macOS 27 Golden Gate Settings (v1.1.0)
+Bilingual (EN / AR) PyQt6 Appearance, Per-Component Liquid Glass,
+Auto Dark/Light Schedule, OLED Care, Firefox Safari Glass & Software Update
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+import urllib.request
+from pathlib import Path
+
+from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QIcon
+from PyQt6.QtWidgets import (
+    QApplication,
+    QButtonGroup,
+    QCheckBox,
+    QComboBox,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QMainWindow,
+    QPushButton,
+    QScrollArea,
+    QSlider,
+    QSpinBox,
+    QVBoxLayout,
+    QWidget,
+)
+
+LOCAL_VERSION = "1.1.0"
+GITHUB_API_LATEST = "https://api.github.com/repos/elblasy33/macOS-GoldenGate-KDE/releases/latest"
+INSTALL_CMD = 'bash -c "$(curl -fsSL https://raw.githubusercontent.com/elblasy33/macOS-GoldenGate-KDE/main/install.sh)"'
+
+HOME = Path.home()
+KV_DARK = HOME / ".config/Kvantum/MacGoldenGateDark/MacGoldenGateDark.kvconfig"
+KV_LIGHT = HOME / ".config/Kvantum/MacGoldenGateLight/MacGoldenGateLight.kvconfig"
+PLASMA_DARK = HOME / ".local/share/plasma/desktoptheme/MacGoldenGate-Dark/plasmarc"
+PLASMA_LIGHT = HOME / ".local/share/plasma/desktoptheme/MacGoldenGate-Light/plasmarc"
+AUTO_BIN = HOME / ".local/bin/golden-gate-auto-theme"
+AUTO_CFG = HOME / ".config/goldengate-auto.conf"
+UI_CFG = HOME / ".config/goldengate-ui.json"
+
+STRINGS = {
+    "en": {
+        "title": "macOS 27 Golden Gate Settings",
+        "sub": "Appearance, Per-Component Liquid Glass, Auto Schedule, OLED Care & Updates",
+        "appearance": "Appearance",
+        "dark": "🌙  Golden Gate Dark",
+        "light": "☀️  Golden Gate Light",
+        "glass": "Liquid Glass (Per-Component Controls)",
+        "clear": "Clear",
+        "balanced": "Balanced",
+        "tinted": "Tinted",
+        "opaque": "Opaque",
+        "reset": "Reset Defaults",
+        "win_op": "Window Translucency",
+        "menu_op": "Menu Translucency",
+        "contrast": "Panel / Dock Glass Contrast",
+        "sat": "Panel / Dock Glass Saturation",
+        "blur": "KWin Blur Strength",
+        "noise": "Optical Glass Grain",
+        "clean_menus": "macOS 27 Clean Text-Driven Menus (hide menu icons)",
+        "apply_glass": "Apply Liquid Glass Settings",
+        "auto": "Automatic Dark / Light Schedule",
+        "auto_chk": "Automatically switch between Light (day) and Dark (night)",
+        "light_at": "Light starts:",
+        "dark_at": "Dark starts:",
+        "save_auto": "Save Schedule",
+        "oled": "OLED Care (Panel Pixel Shift)",
+        "oled_chk": "Enable subtle periodic pixel shift on Dock to prevent OLED burn-in",
+        "firefox": "Firefox Safari Liquid Glass Theme",
+        "ff_apply": "Apply Firefox Safari Glass",
+        "ff_restore": "Restore Original Firefox",
+        "updates": "Software Update",
+        "ver_lbl": f"Installed Version: v{LOCAL_VERSION}",
+        "check_upd": "Check for Updates",
+        "upd_now": "Update Now",
+        "ready": "Ready.",
+    },
+    "ar": {
+        "title": "إعدادات macOS 27 Golden Gate",
+        "sub": "المظهر، تحكم Liquid Glass لكل عنصر، التبديل التلقائي، حماية OLED والتحديثات",
+        "appearance": "المظهر العام (Appearance)",
+        "dark": "🌙  الوضع الداكن (Dark)",
+        "light": "☀️  الوضع الفاتح (Light)",
+        "glass": "تأثير Liquid Glass (تحكم منفصل لكل عنصر)",
+        "clear": "شفاف (Clear)",
+        "balanced": "متوازن (Balanced)",
+        "tinted": "مظلل (Tinted)",
+        "opaque": "صلب (Opaque)",
+        "reset": "استعادة الافتراضي",
+        "win_op": "شفافية النوافذ",
+        "menu_op": "شفافية القوائم",
+        "contrast": "تباين زجاج البار والـ Dock",
+        "sat": "تشبع ألوان الزجاج",
+        "blur": "قوة الضبابية (KWin Blur)",
+        "noise": "حبيبات الزجاج البصرية",
+        "clean_menus": "قوائم macOS 27 النظيفة (بدون زحمة أيقونات)",
+        "apply_glass": "تطبيق إعدادات Liquid Glass",
+        "auto": "التبديل التلقائي (صباحاً فاتح / مساءً داكن)",
+        "auto_chk": "تفعيل التبديل التلقائي حسب وقت اليوم",
+        "light_at": "بداية الفاتح:",
+        "dark_at": "بداية الداكن:",
+        "save_auto": "حفظ الجدول",
+        "oled": "حماية شاشات OLED",
+        "oled_chk": "تفعيل إزاحة بيكسل خفيفة دورياً للـ Dock لحماية شاشات OLED",
+        "firefox": "ثيم Firefox (Safari Liquid Glass)",
+        "ff_apply": "تطبيق ثيم Firefox الزجاجي",
+        "ff_restore": "استعادة Firefox الأصلي",
+        "updates": "تحديثات الثيم (Software Update)",
+        "ver_lbl": f"الإصدار المثبت حالياً: v{LOCAL_VERSION}",
+        "check_upd": "فحص التحديثات",
+        "upd_now": "تحديث الآن",
+        "ready": "جاهز.",
+    },
+}
+
+
+def run(cmd):
+    return subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+
+
+def kread(file_name, group, key, default=""):
+    r = run(["kreadconfig6", "--file", file_name, "--group", group, "--key", key])
+    val = r.stdout.strip()
+    return val if val else default
+
+
+def kwrite(file_name, group, key, val):
+    run(["kwriteconfig6", "--file", file_name, "--group", group, "--key", str(key), str(val)])
+
+
+def read_kv(path: Path, key: str, default: str = "") -> str:
+    if not path.exists():
+        return default
+    for line in path.read_text().splitlines():
+        if line.startswith(f"{key}="):
+            return line.split("=", 1)[1].strip()
+    return default
+
+
+def write_kv(path: Path, key: str, val: str):
+    if not path.exists():
+        return
+    txt = path.read_text()
+    if re.search(rf"^{re.escape(key)}=", txt, flags=re.M):
+        txt = re.sub(rf"^{re.escape(key)}=.*", f"{key}={val}", txt, flags=re.M)
+    else:
+        txt += f"\n{key}={val}\n"
+    path.write_text(txt)
+
+
+def load_lang():
+    if UI_CFG.exists():
+        try:
+            return json.loads(UI_CFG.read_text()).get("lang", "en")
+        except Exception:
+            pass
+    return "en"
+
+
+def save_lang(lang: str):
+    UI_CFG.write_text(json.dumps({"lang": lang}))
+
+
+class Card(QFrame):
+    def __init__(self, title: str = ""):
+        super().__init__()
+        self.setObjectName("ggCard")
+        self.vbox = QVBoxLayout(self)
+        self.vbox.setContentsMargins(16, 14, 16, 14)
+        self.vbox.setSpacing(9)
+        if title:
+            lbl = QLabel(title)
+            lbl.setObjectName("cardTitle")
+            self.vbox.addWidget(lbl)
+
+
+class GoldenGateSettings(QMainWindow):
+    def __init__(self, lang: str = None):
+        super().__init__()
+        self.lang = lang or load_lang()
+        self.tr_map = STRINGS.get(self.lang, STRINGS["en"])
+        self.setLayoutDirection(
+            Qt.LayoutDirection.RightToLeft if self.lang == "ar" else Qt.LayoutDirection.LeftToRight
+        )
+        self.setWindowTitle(self.tr_map["title"])
+        self.setMinimumSize(640, 720)
+        self.resize(680, 780)
+
+        icon_path = HOME / "macOS-GoldenGate-KDE/screenshots/store-icon.png"
+        if icon_path.exists():
+            self.setWindowIcon(QIcon(str(icon_path)))
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.setCentralWidget(scroll)
+
+        root = QWidget()
+        scroll.setWidget(root)
+        main = QVBoxLayout(root)
+        main.setContentsMargins(22, 16, 22, 18)
+        main.setSpacing(12)
+
+        # Top bar: Title + Language Switcher
+        top_row = QHBoxLayout()
+        hdr = QLabel(self.tr_map["title"])
+        hdr.setObjectName("pageHeader")
+        self.lang_combo = QComboBox()
+        self.lang_combo.addItem("English", "en")
+        self.lang_combo.addItem("العربية", "ar")
+        self.lang_combo.setCurrentIndex(1 if self.lang == "ar" else 0)
+        self.lang_combo.currentIndexChanged.connect(self.change_lang)
+        top_row.addWidget(hdr)
+        top_row.addStretch()
+        top_row.addWidget(self.lang_combo)
+        main.addLayout(top_row)
+
+        sub = QLabel(self.tr_map["sub"])
+        sub.setObjectName("pageSub")
+        main.addWidget(sub)
+
+        # 1. Appearance Mode
+        mode_card = Card(self.tr_map["appearance"])
+        mode_row = QHBoxLayout()
+        mode_row.setSpacing(12)
+        self.btn_dark = QPushButton(self.tr_map["dark"])
+        self.btn_light = QPushButton(self.tr_map["light"])
+        for b in (self.btn_dark, self.btn_light):
+            b.setCheckable(True)
+            b.setMinimumHeight(42)
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.mode_group = QButtonGroup(self)
+        self.mode_group.addButton(self.btn_dark)
+        self.mode_group.addButton(self.btn_light)
+        self.btn_dark.clicked.connect(lambda: self.switch_mode("dark"))
+        self.btn_light.clicked.connect(lambda: self.switch_mode("light"))
+        cur_lnf = kread("kdeglobals", "KDE", "LookAndFeelPackage", "com.macos.goldengate.dark")
+        (self.btn_light if "light" in cur_lnf.lower() else self.btn_dark).setChecked(True)
+        mode_row.addWidget(self.btn_dark)
+        mode_row.addWidget(self.btn_light)
+        mode_card.vbox.addLayout(mode_row)
+        main.addWidget(mode_card)
+
+        # 2. Per-Component Liquid Glass
+        glass_card = Card(self.tr_map["glass"])
+        preset_row = QHBoxLayout()
+        preset_row.setSpacing(8)
+        for key, win_op, menu_op, con, sat, blur_s, noise_s in [
+            ("clear", 42, 34, 78, 138, 10, 1),
+            ("balanced", 22, 20, 88, 125, 12, 1),
+            ("tinted", 10, 10, 96, 112, 14, 2),
+            ("opaque", 0, 0, 100, 100, 8, 0),
+        ]:
+            pb = QPushButton(self.tr_map[key])
+            pb.setCursor(Qt.CursorShape.PointingHandCursor)
+            pb.clicked.connect(
+                lambda _, w=win_op, m=menu_op, c=con, s=sat, b=blur_s, n=noise_s: self.set_preset(w, m, c, s, b, n)
+            )
+            preset_row.addWidget(pb)
+        btn_reset = QPushButton(self.tr_map["reset"])
+        btn_reset.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_reset.clicked.connect(lambda: self.set_preset(22, 20, 88, 125, 12, 1))
+        preset_row.addWidget(btn_reset)
+        glass_card.vbox.addLayout(preset_row)
+
+        def add_slider(label_txt, vmin, vmax, cur_val, suffix=""):
+            lbl = QLabel(f"{label_txt}: {cur_val}{suffix}")
+            sl = QSlider(Qt.Orientation.Horizontal)
+            sl.setRange(vmin, vmax)
+            sl.setValue(cur_val)
+            sl.valueChanged.connect(lambda v, l=lbl, t=label_txt, sf=suffix: l.setText(f"{t}: {v}{sf}"))
+            glass_card.vbox.addWidget(lbl)
+            glass_card.vbox.addWidget(sl)
+            return sl
+
+        cur_win = int(read_kv(KV_DARK, "reduce_window_opacity", "9") or 9)
+        cur_menu = int(read_kv(KV_DARK, "reduce_menu_opacity", "10") or 10)
+        cur_con = int(float(read_kv(PLASMA_DARK, "contrast", "0.88") or 0.88) * 100)
+        cur_sat = int(float(read_kv(PLASMA_DARK, "saturation", "1.25") or 1.25) * 100)
+        cur_blur = int(kread("kwinrc", "Effect-blur", "BlurStrength", "11") or 11)
+        cur_noise = int(kread("kwinrc", "Effect-blur", "NoiseStrength", "1") or 1)
+
+        self.sl_win = add_slider(self.tr_map["win_op"], 0, 55, cur_win, "%")
+        self.sl_menu = add_slider(self.tr_map["menu_op"], 0, 45, cur_menu, "%")
+        self.sl_con = add_slider(self.tr_map["contrast"], 60, 120, cur_con, "%")
+        self.sl_sat = add_slider(self.tr_map["sat"], 80, 160, cur_sat, "%")
+        self.sl_blur = add_slider(self.tr_map["blur"], 1, 15, cur_blur)
+        self.sl_noise = add_slider(self.tr_map["noise"], 0, 6, cur_noise)
+
+        self.chk_clean = QCheckBox(self.tr_map["clean_menus"])
+        self.chk_clean.setChecked(read_kv(KV_DARK, "iconless_menu", "true").lower() == "true")
+        glass_card.vbox.addWidget(self.chk_clean)
+
+        btn_apply = QPushButton(self.tr_map["apply_glass"])
+        btn_apply.setObjectName("primaryBtn")
+        btn_apply.setMinimumHeight(38)
+        btn_apply.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_apply.clicked.connect(self.apply_glass)
+        glass_card.vbox.addWidget(btn_apply)
+        main.addWidget(glass_card)
+
+        # 3. Auto Schedule + OLED Care
+        auto_card = Card(self.tr_map["auto"])
+        self.chk_auto = QCheckBox(self.tr_map["auto_chk"])
+        self.chk_auto.setChecked(run(["systemctl", "--user", "is-enabled", "golden-gate-auto.timer"]).returncode == 0)
+        auto_card.vbox.addWidget(self.chk_auto)
+
+        hrow = QHBoxLayout()
+        self.sp_light = QSpinBox(); self.sp_light.setRange(0, 23); self.sp_light.setSuffix(":00")
+        self.sp_dark = QSpinBox(); self.sp_dark.setRange(0, 23); self.sp_dark.setSuffix(":00")
+        lh, dh = 7, 18
+        if AUTO_CFG.exists():
+            for line in AUTO_CFG.read_text().splitlines():
+                if line.startswith("LIGHT_HOUR="): lh = int(line.split("=")[1])
+                elif line.startswith("DARK_HOUR="): dh = int(line.split("=")[1])
+        self.sp_light.setValue(lh); self.sp_dark.setValue(dh)
+        hrow.addWidget(QLabel(self.tr_map["light_at"])); hrow.addWidget(self.sp_light)
+        hrow.addSpacing(12)
+        hrow.addWidget(QLabel(self.tr_map["dark_at"])); hrow.addWidget(self.sp_dark)
+        hrow.addStretch()
+        auto_card.vbox.addLayout(hrow)
+
+        btn_auto = QPushButton(self.tr_map["save_auto"])
+        btn_auto.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_auto.clicked.connect(self.save_auto_schedule)
+        auto_card.vbox.addWidget(btn_auto)
+        main.addWidget(auto_card)
+
+        # 4. OLED Care
+        oled_card = Card(self.tr_map["oled"])
+        self.chk_oled = QCheckBox(self.tr_map["oled_chk"])
+        self.chk_oled.setChecked(run(["systemctl", "--user", "is-enabled", "golden-gate-oled.timer"]).returncode == 0)
+        self.chk_oled.toggled.connect(self.toggle_oled)
+        oled_card.vbox.addWidget(self.chk_oled)
+        main.addWidget(oled_card)
+
+        # 5. Firefox Safari Liquid Glass
+        ff_card = Card(self.tr_map["firefox"])
+        ff_row = QHBoxLayout()
+        b_ffa = QPushButton(self.tr_map["ff_apply"])
+        b_ffr = QPushButton(self.tr_map["ff_restore"])
+        b_ffa.clicked.connect(lambda: self.run_helper("golden-gate-firefox", "apply"))
+        b_ffr.clicked.connect(lambda: self.run_helper("golden-gate-firefox", "restore"))
+        ff_row.addWidget(b_ffa); ff_row.addWidget(b_ffr)
+        ff_card.vbox.addLayout(ff_row)
+        main.addWidget(ff_card)
+
+        # 6. Software Update
+        upd_card = Card(self.tr_map["updates"])
+        self.lbl_ver = QLabel(self.tr_map["ver_lbl"])
+        upd_card.vbox.addWidget(self.lbl_ver)
+        upd_row = QHBoxLayout()
+        b_chk = QPushButton(self.tr_map["check_upd"])
+        b_upd = QPushButton(self.tr_map["upd_now"])
+        b_chk.clicked.connect(self.check_updates)
+        b_upd.clicked.connect(self.run_update)
+        upd_row.addWidget(b_chk); upd_row.addWidget(b_upd)
+        upd_card.vbox.addLayout(upd_row)
+        main.addWidget(upd_card)
+
+        self.status_lbl = QLabel(self.tr_map["ready"])
+        self.status_lbl.setObjectName("statusLbl")
+        main.addWidget(self.status_lbl)
+
+        self.setStyleSheet("""
+            QWidget { font-family: "SF Pro Text", "Inter", sans-serif; font-size: 13px; }
+            #pageHeader { font-family: "SF Pro Display", "Inter", sans-serif; font-size: 20px; font-weight: 600; }
+            #pageSub { color: #9ea2ae; font-size: 12px; }
+            #ggCard { background-color: rgba(128,132,146,0.12); border: 1px solid rgba(255,255,255,0.10); border-radius: 14px; }
+            #cardTitle { font-size: 14px; font-weight: 600; }
+            QPushButton { border-radius: 9px; padding: 7px 14px; background-color: rgba(128,132,146,0.22); border: 1px solid rgba(255,255,255,0.10); }
+            QPushButton:hover { background-color: rgba(128,132,146,0.34); }
+            QPushButton:checked, #primaryBtn { background-color: #0a84ff; color: #fff; border: 1px solid rgba(255,255,255,0.22); font-weight: 600; }
+            #primaryBtn:hover { background-color: #2d98ff; }
+            #statusLbl { color: #30d158; font-size: 12px; padding-top: 4px; }
+        """)
+
+    def change_lang(self):
+        new_lang = self.lang_combo.currentData()
+        save_lang(new_lang)
+        self.new_win = GoldenGateSettings(lang=new_lang)
+        self.new_win.show()
+        self.close()
+
+    def set_preset(self, w, m, c, s, b, n):
+        self.sl_win.setValue(w); self.sl_menu.setValue(m)
+        self.sl_con.setValue(c); self.sl_sat.setValue(s)
+        self.sl_blur.setValue(b); self.sl_noise.setValue(n)
+        self.apply_glass()
+
+    def switch_mode(self, mode):
+        r = run([str(HOME / ".local/bin/golden-gate-glass"), mode])
+        self.status_lbl.setText(f"Switched to {mode}." if r.returncode == 0 else r.stderr.strip())
+
+    def apply_glass(self):
+        w, m = self.sl_win.value(), self.sl_menu.value()
+        con, sat = self.sl_con.value() / 100.0, self.sl_sat.value() / 100.0
+        translucent = "true" if w > 0 else "false"
+        clean = "true" if self.chk_clean.isChecked() else "false"
+        for kv in (KV_DARK, KV_LIGHT):
+            write_kv(kv, "translucent_windows", translucent)
+            write_kv(kv, "reduce_window_opacity", str(w))
+            write_kv(kv, "reduce_menu_opacity", str(m))
+            write_kv(kv, "transparent_dolphin_view", "true" if w >= 15 else "false")
+            write_kv(kv, "iconless_menu", clean)
+        # Update Panel Colorizer live Dock & Top Bar glass opacity!
+        panel_alpha = round(max(0.08, min(0.95, 0.94 - (w / 55.0) * 0.86)), 2)
+        appletsrc = str(HOME / ".config/plasma-org.kde.plasma.desktop-appletsrc")
+        is_light = "light" in kread("kdeglobals", "KDE", "LookAndFeelPackage", "dark").lower()
+        panel_bg_hex = "#f2f3f6" if is_light else "#1c1e24"
+        for panel_id, applet_id in [("575", "611"), ("596", "612")]:
+            raw = run([
+                "kreadconfig6", "--file", appletsrc,
+                "--group", "Containments", "--group", panel_id, "--group", "Applets", "--group", applet_id,
+                "--group", "Configuration", "--group", "General", "--key", "globalSettings"
+            ]).stdout.strip()
+            if raw.startswith("{"):
+                try:
+                    gs = json.loads(raw)
+                    gs["panel"]["normal"]["backgroundColor"]["alpha"] = panel_alpha
+                    gs["panel"]["normal"]["backgroundColor"]["custom"] = panel_bg_hex
+                    gs["panel"]["normal"]["blurBehind"] = (w > 0)
+                    run([
+                        "kwriteconfig6", "--file", appletsrc,
+                        "--group", "Containments", "--group", panel_id, "--group", "Applets", "--group", applet_id,
+                        "--group", "Configuration", "--group", "General", "--key", "globalSettings",
+                        json.dumps(gs, separators=(",", ":"))
+                    ])
+                except Exception:
+                    pass
+        for pm in (PLASMA_DARK, PLASMA_LIGHT):
+            if pm.exists():
+                pm.write_text(f"[ContrastEffect]\nenabled=true\ncontrast={con:.2f}\nintensity=1.10\nsaturation={sat:.2f}\n\n[AdaptiveTransparency]\nenabled=true\n")
+        # Ensure Kvantum widgetStyle & MacGoldenGate Plasma desktoptheme are explicitly active
+        is_light = "light" in kread("kdeglobals", "KDE", "LookAndFeelPackage", "dark").lower()
+        kwrite("kdeglobals", "KDE", "widgetStyle", "kvantum" if is_light else "kvantum-dark")
+        kwrite("plasmarc", "Theme", "name", "MacGoldenGate-Light" if is_light else "MacGoldenGate-Dark")
+        kwrite("kwinrc", "Effect-blur", "BlurStrength", self.sl_blur.value())
+        kwrite("kwinrc", "Effect-blur", "NoiseStrength", self.sl_noise.value())
+        # Refresh Kvantum active theme, clear Plasma theme cache, and reconfigure KWin blur effect LIVE
+        cur_kv = "MacGoldenGateLight" if is_light else "MacGoldenGateDark"
+        run(["kvantummanager", "--set", cur_kv])
+        for f in (HOME / ".cache").glob("plasma_theme_*.kcache"):
+            try:
+                f.unlink()
+            except Exception:
+                pass
+        run(["qdbus6", "org.kde.KWin", "/Effects", "org.kde.kwin.Effects.reconfigureEffect", "blur"])
+        run(["qdbus6", "org.kde.KWin", "/KWin", "reconfigure"])
+        run(["systemctl", "--user", "restart", "plasma-plasmashell.service"])
+        self.status_lbl.setText(f"Applied live: win {w}%, menu {m}%, blur {self.sl_blur.value()}, contrast {con:.2f}, sat {sat:.2f}.")
+
+    def save_auto_schedule(self):
+        lh, dh = self.sp_light.value(), self.sp_dark.value()
+        AUTO_CFG.write_text(f"LIGHT_HOUR={lh}\nDARK_HOUR={dh}\n")
+        run(["systemctl", "--user", "daemon-reload"])
+        if self.chk_auto.isChecked():
+            run(["systemctl", "--user", "enable", "--now", "golden-gate-auto.timer"])
+            run([str(AUTO_BIN)])
+            self.status_lbl.setText(f"Auto schedule active: Light {lh:02d}:00, Dark {dh:02d}:00.")
+        else:
+            run(["systemctl", "--user", "disable", "--now", "golden-gate-auto.timer"])
+            self.status_lbl.setText("Auto schedule disabled.")
+
+    def toggle_oled(self, enabled):
+        run(["systemctl", "--user", "daemon-reload"])
+        if enabled:
+            run(["systemctl", "--user", "enable", "--now", "golden-gate-oled.timer"])
+            self.status_lbl.setText("OLED Care enabled (subtle periodic pixel shift every 30 min).")
+        else:
+            run(["systemctl", "--user", "disable", "--now", "golden-gate-oled.timer"])
+            self.status_lbl.setText("OLED Care disabled.")
+
+    def run_helper(self, tool, arg):
+        r = run([str(HOME / ".local/bin" / tool), arg])
+        self.status_lbl.setText((r.stdout or r.stderr).strip() or "Done.")
+
+    def check_updates(self):
+        try:
+            req = urllib.request.Request(GITHUB_API_LATEST, headers={"User-Agent": "GoldenGateSettings"})
+            with urllib.request.urlopen(req, timeout=6) as resp:
+                data = json.loads(resp.read().decode())
+            tag = data.get("tag_name", "v1.0.0").lstrip("v")
+            if tag == LOCAL_VERSION:
+                self.status_lbl.setText(f"Up to date (v{LOCAL_VERSION}).")
+            else:
+                self.status_lbl.setText(f"Latest release on GitHub: v{tag} (installed: v{LOCAL_VERSION}).")
+        except Exception as e:
+            self.status_lbl.setText(f"Update check failed: {e}")
+
+    def run_update(self):
+        subprocess.Popen(["konsole", "-e", "bash", "-lc", f"{INSTALL_CMD}; echo 'Press Enter to close...'; read"])
+        self.status_lbl.setText("Launched updater in Konsole.")
+
+
+def main():
+    app = QApplication(sys.argv)
+    win = GoldenGateSettings()
+    win.show()
+    sys.exit(app.exec())
+
+
+if __name__ == "__main__":
+    main()

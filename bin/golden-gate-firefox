@@ -1,0 +1,232 @@
+#!/usr/bin/env bash
+# macOS 27 Golden Gate — Firefox Safari Liquid Glass Theme Helper (with automatic backup)
+set -euo pipefail
+
+ACTION="${1:-apply}"
+
+find_profiles() {
+    for base in \
+        "$HOME/.mozilla/firefox" \
+        "$HOME/snap/firefox/common/.mozilla/firefox" \
+        "$HOME/.var/app/org.mozilla.firefox/.mozilla/firefox"; do
+        [[ -d "$base" ]] || continue
+        for p in "$base"/*; do
+            [[ -d "$p" && -f "$p/prefs.js" ]] && echo "$p"
+        done
+    done
+}
+
+write_css() {
+    local target="$1"
+    cat > "$target" <<'EOF'
+/* ============================================================================
+ * macOS 27 Golden Gate — Firefox Safari Liquid Glass userChrome.css
+ * ============================================================================ */
+
+:root {
+    --gg-bg: #1e2026;
+    --gg-toolbar: #26282e;
+    --gg-pill: rgba(255, 255, 255, 0.08);
+    --gg-pill-hover: rgba(255, 255, 255, 0.13);
+    --gg-pill-active: rgba(255, 255, 255, 0.17);
+    --gg-rim: rgba(255, 255, 255, 0.14);
+    --gg-rim-top: rgba(255, 255, 255, 0.24);
+    --gg-accent: #0a84ff;
+    --gg-text: #f5f6fa;
+    --gg-muted: #9ea2ae;
+    --tab-min-height: 32px !important;
+    --tab-border-radius: 10px !important;
+    --toolbarbutton-border-radius: 8px !important;
+}
+
+@media (prefers-color-scheme: light) {
+    :root {
+        --gg-bg: #ecedf0;
+        --gg-toolbar: #f6f7f9;
+        --gg-pill: rgba(0, 0, 0, 0.05);
+        --gg-pill-hover: rgba(0, 0, 0, 0.09);
+        --gg-pill-active: rgba(255, 255, 255, 0.94);
+        --gg-rim: rgba(0, 0, 0, 0.10);
+        --gg-rim-top: rgba(255, 255, 255, 0.85);
+        --gg-accent: #007aff;
+        --gg-text: #1d1e22;
+        --gg-muted: #767a82;
+    }
+}
+
+/* Unified Golden Gate Safari Top Chrome */
+#navigator-toolbox,
+#TabsToolbar,
+#nav-bar,
+#PersonalToolbar {
+    background-color: var(--gg-toolbar) !important;
+    background-image: none !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+#navigator-toolbox {
+    border-bottom: 1px solid var(--gg-rim) !important;
+    padding-bottom: 2px !important;
+}
+
+/* Safari-style Floating Liquid Glass Pill Tabs */
+#TabsToolbar {
+    padding: 4px 8px 0 8px !important;
+}
+
+.tabbrowser-tab {
+    padding-inline: 3px !important;
+}
+
+.tab-background {
+    border-radius: 10px !important;
+    margin-block: 3px !important;
+    background-color: transparent !important;
+    border: 1px solid transparent !important;
+    transition: all 140ms ease !important;
+}
+
+.tabbrowser-tab:hover > .tab-stack > .tab-background:not([selected="true"]) {
+    background-color: var(--gg-pill) !important;
+    border-color: var(--gg-rim) !important;
+}
+
+.tabbrowser-tab[selected="true"] > .tab-stack > .tab-background {
+    background-color: var(--gg-pill-active) !important;
+    border: 1px solid var(--gg-rim) !important;
+    border-top-color: var(--gg-rim-top) !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28) !important;
+}
+
+.tab-label {
+    font-family: "SF Pro Text", "Inter", sans-serif !important;
+    font-size: 12.5px !important;
+}
+
+/* Sleek Safari Liquid Glass Address Bar */
+#nav-bar {
+    padding: 3px 10px 5px 10px !important;
+}
+
+#urlbar-background {
+    border-radius: 11px !important;
+    background-color: var(--gg-pill) !important;
+    border: 1px solid var(--gg-rim) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+    transition: all 140ms ease !important;
+}
+
+#urlbar:hover > #urlbar-background {
+    background-color: var(--gg-pill-hover) !important;
+}
+
+#urlbar[focused="true"] > #urlbar-background {
+    background-color: var(--gg-bg) !important;
+    border: 1.5px solid var(--gg-accent) !important;
+    box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.25) !important;
+}
+
+#urlbar-input {
+    text-align: center !important;
+    font-family: "SF Pro Text", "Inter", sans-serif !important;
+}
+
+#urlbar[focused="true"] #urlbar-input {
+    text-align: start !important;
+}
+
+/* macOS 27 Aqua-Glass Traffic Lights for Firefox CSD */
+.titlebar-buttonbox {
+    appearance: none !important;
+    gap: 8px !important;
+    padding-inline: 10px !important;
+}
+
+.titlebar-button {
+    appearance: none !important;
+    width: 13px !important;
+    height: 13px !important;
+    min-width: 13px !important;
+    min-height: 13px !important;
+    padding: 0 !important;
+    margin: auto 0 !important;
+    border-radius: 50% !important;
+    list-style-image: none !important;
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.45) !important;
+}
+
+.titlebar-button > .toolbarbutton-icon {
+    display: none !important;
+}
+
+.titlebar-close {
+    background: linear-gradient(180deg, #ff766f 0%, #ff5f57 55%, #e34139 100%) !important;
+    border: 1px solid #c9352e !important;
+}
+
+.titlebar-min {
+    background: linear-gradient(180deg, #ffd059 0%, #febc2e 55%, #e09a12 100%) !important;
+    border: 1px solid #c4840a !important;
+}
+
+.titlebar-max,
+.titlebar-restore {
+    background: linear-gradient(180deg, #4ce062 0%, #28c840 55%, #19a82e 100%) !important;
+    border: 1px solid #138f25 !important;
+}
+
+/* Rounded Liquid Glass Popups & Menus */
+menupopup,
+panel[type="arrow"] {
+    --panel-border-radius: 12px !important;
+}
+
+/* Solidified macOS 27 Sidebar */
+#sidebar-box {
+    background-color: var(--gg-bg) !important;
+    border-right: 1px solid var(--gg-rim) !important;
+}
+EOF
+}
+
+PROFILES=()
+while IFS= read -r line; do
+    [[ -n "$line" ]] && PROFILES+=("$line")
+done < <(find_profiles)
+
+if [[ ${#PROFILES[@]} -eq 0 ]]; then
+    echo "No Firefox profile found."
+    exit 0
+fi
+
+case "$ACTION" in
+    apply)
+        for p in "${PROFILES[@]}"; do
+            mkdir -p "$p/chrome"
+            if [[ -f "$p/chrome/userChrome.css" && ! -f "$p/chrome/userChrome.css.goldengate.bak" ]]; then
+                cp -a "$p/chrome/userChrome.css" "$p/chrome/userChrome.css.goldengate.bak"
+            fi
+            write_css "$p/chrome/userChrome.css"
+            touch "$p/user.js"
+            if ! grep -q "toolkit.legacyUserProfileCustomizations.stylesheets" "$p/user.js"; then
+                printf '\n// Enabled by macOS 27 Golden Gate\nuser_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);\n' >> "$p/user.js"
+            fi
+        done
+        echo "Applied Safari Liquid Glass CSS to ${#PROFILES[@]} profile(s). Restart Firefox to see changes."
+        ;;
+    restore)
+        for p in "${PROFILES[@]}"; do
+            if [[ -f "$p/chrome/userChrome.css.goldengate.bak" ]]; then
+                mv -f "$p/chrome/userChrome.css.goldengate.bak" "$p/chrome/userChrome.css"
+            else
+                rm -f "$p/chrome/userChrome.css"
+            fi
+        done
+        echo "Restored original Firefox appearance for ${#PROFILES[@]} profile(s). Restart Firefox."
+        ;;
+    *)
+        echo "Usage: golden-gate-firefox [apply|restore]"
+        exit 1
+        ;;
+esac

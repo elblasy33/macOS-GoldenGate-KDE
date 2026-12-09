@@ -1,0 +1,6 @@
+[Unit]
+Description=macOS 27 Golden Gate Automatic Light/Dark Switcher
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/golden-gate-auto-theme

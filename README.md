@@ -1,5 +1,7 @@
 # macOS 27 Golden Gate for KDE Plasma 6
 
+**English** | [العربية](README.ar.md)
+
 A complete, one-command **macOS 27 Golden Gate** visual & behavioral transformation for **KDE Plasma 6**, covering all 10 Plasma System Settings Appearance categories, **Liquid Glass** refraction & transparency control, **Aqua-Glass traffic lights**, solidified Finder-style sidebars, real **macOS 27 cursors** (with the restored classic glove hands), system sounds, QML splash screens, KWin spring physics, GTK3/GTK4, Konsole, and Flatpak overrides.
 
 <p align="center">

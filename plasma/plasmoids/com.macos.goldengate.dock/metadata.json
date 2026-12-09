@@ -1,0 +1,21 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "elblasy33"
+            }
+        ],
+        "Category": "Windows and Tasks",
+        "Description": "macOS 27 Golden Gate Dock with parabolic icon hover magnification, launch bounce, and running indicators for KDE Plasma 6",
+        "Icon": "preferences-desktop-display",
+        "Id": "com.macos.goldengate.dock",
+        "License": "GPL-3.0-or-later",
+        "Name": "macOS Golden Gate Magnifying Dock",
+        "Version": "1.1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-Provides": [
+        "org.kde.plasma.multitasking"
+    ]
+}

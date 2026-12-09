@@ -206,6 +206,11 @@ mkdir -p \
     "$HOME/.config/Kvantum" \
     "$HOME/.config/gtk-3.0" \
     "$HOME/.config/gtk-4.0" \
+    "$HOME/.config/systemd/user" \
+    "$HOME/.config/panel-colorizer/presets" \
+    "$HOME/.config/kitty" \
+    "$HOME/.local/share/goldengate" \
+    "$HOME/.local/share/applications" \
     "$HOME/.local/bin"
 
 cp -a "$SCRIPT_DIR/color-schemes/"*.colors "$HOME/.local/share/color-schemes/"
@@ -220,8 +225,18 @@ cp -a "$SCRIPT_DIR/konsole/"*.colorscheme "$HOME/.local/share/konsole/"
 cp -a "$SCRIPT_DIR/kwin/effects/"* "$HOME/.local/share/kwin/effects/"
 cp -a "$SCRIPT_DIR/kwin/scripts/"* "$HOME/.local/share/kwin/scripts/"
 cp -a "$SCRIPT_DIR/kwin/tabbox/"* "$HOME/.local/share/kwin/tabbox/"
-cp -a "$SCRIPT_DIR/bin/golden-gate-glass" "$HOME/.local/bin/golden-gate-glass"
-chmod +x "$HOME/.local/bin/golden-gate-glass"
+cp -a "$SCRIPT_DIR/bin/"* "$HOME/.local/bin/"
+chmod +x "$HOME/.local/bin/golden-gate-"*
+cp -a "$SCRIPT_DIR/systemd/"* "$HOME/.config/systemd/user/"
+cp -a "$SCRIPT_DIR/panel-colorizer/presets/"* "$HOME/.config/panel-colorizer/presets/"
+cp -a "$SCRIPT_DIR/terminal/terminal-title.sh" "$HOME/.local/share/goldengate/terminal-title.sh"
+cp -a "$SCRIPT_DIR/terminal/kitty-goldengate.conf" "$HOME/.config/kitty/goldengate.conf"
+cp -a "$SCRIPT_DIR/desktop/golden-gate-settings.desktop" "$HOME/.local/share/applications/golden-gate-settings.desktop"
+if [[ -f "$HOME/.bashrc" ]] && ! grep -q "goldengate/terminal-title.sh" "$HOME/.bashrc"; then
+    printf '\n# macOS 27 Golden Gate dynamic terminal title\n[ -f "$HOME/.local/share/goldengate/terminal-title.sh" ] && source "$HOME/.local/share/goldengate/terminal-title.sh"\n' >> "$HOME/.bashrc"
+fi
+systemctl --user daemon-reload 2>/dev/null || true
+systemctl --user enable --now appmenu-gtk-module.service 2>/dev/null || true
 
 # Ensure ~/.local/bin is in PATH for golden-gate-glass CLI
 if [[ ":$PATH:" != *":$HOME/.local/bin:"* ]]; then
@@ -363,11 +378,14 @@ plasma-apply-colorscheme "$COLOR_SCHEME" 2>/dev/null || true
 plasma-apply-cursortheme macOS27-GoldenGate 2>/dev/null || true
 plasma-apply-wallpaperimage "$WP_IMG" 2>/dev/null || true
 
+kwriteconfig6 --file kdeglobals --group KDE --key widgetStyle "$([[ "$MODE" == "light" ]] && echo kvantum || echo kvantum-dark)"
+kwriteconfig6 --file plasmarc --group Theme --key name "$([[ "$MODE" == "light" ]] && echo MacGoldenGate-Light || echo MacGoldenGate-Dark)"
 kwriteconfig6 --file kdeglobals --group Icons --key Theme "$ICON_THEME"
 kwriteconfig6 --file kdeglobals --group Sounds --key Theme MacGoldenGate
 kwriteconfig6 --file ksplashrc --group KSplash --key Engine KSplashQML
 kwriteconfig6 --file ksplashrc --group KSplash --key Theme "$LNF"
 kwriteconfig6 --file kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.image --group General --key Image "file://${WP_IMG}"
+kwriteconfig6 --file kglobalshortcutsrc --group services --group org.kde.krunner.desktop --key "_launch" "Alt+Space\tAlt+F2\tSearch,Alt+Space\tAlt+F2\tSearch,KRunner"
 
 # Typography (SF Pro if installed, otherwise Inter fallback)
 UI_FONT="Inter"
@@ -405,8 +423,12 @@ kwriteconfig6 --file kwinrc --group Plugins --key kwin4_effect_scaleEnabled fals
 kwriteconfig6 --file kwinrc --group Plugins --key kinetic_scaleEnabled true
 kwriteconfig6 --file kwinrc --group Plugins --key kinetic_fadingpopupsEnabled true
 kwriteconfig6 --file kwinrc --group Plugins --key kinetic_maximizeEnabled true
+kwriteconfig6 --file kwinrc --group Plugins --key sheetEnabled true
+kwriteconfig6 --file kwinrc --group Plugins --key slidebackEnabled true
+kwriteconfig6 --file kwinrc --group Plugins --key shakecursorEnabled true
 kwriteconfig6 --file kwinrc --group Plugins --key macsimize6Enabled true
-kwriteconfig6 --file kwinrc --group Effect-blur --key BlurStrength 11
+kwriteconfig6 --file kwinrc --group Effect-magiclamp --key AnimationDuration 280
+kwriteconfig6 --file kwinrc --group Effect-blur --key BlurStrength 12
 kwriteconfig6 --file kwinrc --group Effect-blur --key NoiseStrength 1
 kwriteconfig6 --file kwinrc --group Effect-diminactive --key DimPanels false
 kwriteconfig6 --file kwinrc --group Effect-diminactive --key DimDesktop false
@@ -447,8 +469,10 @@ fi
 # 10. Reload KWin & Plasma Shell
 # ------------------------------------------------------------------------------
 if [[ "$RELOAD_PLASMA" == true ]]; then
-    info "Reloading KWin and Plasma Shell..."
+    info "Reloading KWin blur, effects, and Plasma Shell..."
+    qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.reconfigureEffect blur 2>/dev/null || true
     qdbus6 org.kde.KWin /KWin reconfigure 2>/dev/null || qdbus org.kde.KWin /KWin reconfigure 2>/dev/null || true
+    qdbus6 org.kde.kglobalaccel /kglobalaccel reloadConfig 2>/dev/null || true
     systemctl --user restart plasma-plasmashell.service 2>/dev/null || true
 fi
 

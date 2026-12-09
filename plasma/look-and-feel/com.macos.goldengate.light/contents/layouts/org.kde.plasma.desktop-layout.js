@@ -1,4 +1,4 @@
-// macOS 27 Golden Gate — Plasma 6 Desktop Layout (Top Menu Bar + Floating Dock)
+// macOS 27 Golden Gate v1.1.0 — Plasma 6 Desktop Layout (Top Menu Bar + Global Menu + Magnifying Dock)
 var allPanels = panels();
 for (var i = 0; i < allPanels.length; i++) {
     allPanels[i].remove();
@@ -12,13 +12,11 @@ topBar.floating = false;
 topBar.hiding = "none";
 topBar.opacity = "translucent";
 
-// Left: Apple Menu (uses full built-in macOS menu: About, System Preferences, App Store, Force Quit, Sleep, Restart, Shut Down, Lock Screen, Log Out)
 var appleMenu = topBar.addWidget("org.51n7.kMenu");
 appleMenu.currentConfigGroup = ["Apperance"];
 appleMenu.writeConfig("showIcons", true);
 appleMenu.writeConfig("width", 220);
 
-// Left: Finder / Active App Title Bar
 var appTitle = topBar.addWidget("com.github.antroids.application-title-bar");
 appTitle.currentConfigGroup = ["Appearance"];
 appTitle.writeConfig("widgetButtonsAuroraeTheme", "MacGoldenGate-Light");
@@ -27,19 +25,19 @@ appTitle.writeConfig("windowTitleHideEmpty", false);
 appTitle.writeConfig("windowTitleUndefined", "Finder    File    Edit    View    Go    Window    Help");
 appTitle.writeConfig("windowTitleFontSize", 10);
 
-// Center: Flexible Expanding Spacer
+// Real interactive Global Menu (Qt & GTK apps)
+topBar.addWidget("org.kde.plasma.appmenu");
+
 var spacer = topBar.addWidget("org.kde.plasma.panelspacer");
 spacer.currentConfigGroup = ["General"];
 spacer.writeConfig("expanding", true);
 
-// Right: Clean macOS 27 System Tray (Wi-Fi & Battery visible; clutter tucked in overflow)
 var tray = topBar.addWidget("org.kde.plasma.systemtray");
 tray.currentConfigGroup = ["General"];
 tray.writeConfig("shownItems", "org.kde.plasma.networkmanagement,org.kde.plasma.battery");
 tray.writeConfig("hiddenItems", "org.kde.plasma.weather,org.kde.plasma.clipboard,org.kde.plasma.brightness,org.kde.plasma.volume,org.kde.plasma.bluetooth,org.kde.plasma.notifications,org.kde.plasma.keyboardlayout,org.kde.plasma.devicenotifier,org.kde.plasma.mediacontroller");
 tray.writeConfig("iconSpacing", 4);
 
-// Right: macOS Control Center (KdeControlStation)
 var cc = topBar.addWidget("KdeControlStation");
 cc.currentConfigGroup = ["Appearance"];
 cc.writeConfig("darkGlobalTheme", "com.macos.goldengate.dark");
@@ -51,7 +49,6 @@ cc.writeConfig("useCustomButtonImage", false);
 cc.writeConfig("transparency", true);
 cc.writeConfig("animations", true);
 
-// Far Right: macOS Date & Time ("Mon Dec 7  2:53 PM")
 var clock = topBar.addWidget("org.kde.plasma.digitalclock");
 clock.currentConfigGroup = ["Appearance"];
 clock.writeConfig("showDate", true);
@@ -61,7 +58,7 @@ clock.writeConfig("customDateFormat", "ddd MMM d");
 clock.writeConfig("fontFamily", "SF Pro Text");
 clock.writeConfig("fontWeight", 500);
 
-// 2. Bottom Floating Glass Dock (Fit Content, Dodge Windows)
+// 2. Bottom Floating Glass Magnifying Dock (Fit Content, Dodge Windows)
 var dock = new Panel("org.kde.panel");
 dock.location = "bottom";
 dock.height = 48;
@@ -70,10 +67,8 @@ dock.lengthMode = "fit";
 dock.hiding = "dodgewindows";
 dock.opacity = "translucent";
 
-dock.addWidget("org.kde.plasma.kickoff");
-var tasks = dock.addWidget("org.kde.plasma.icontasks");
-tasks.currentConfigGroup = ["General"];
-tasks.writeConfig("showOnlyCurrentDesktop", false);
-tasks.writeConfig("showOnlyCurrentScreen", false);
-tasks.writeConfig("showOnlyCurrentActivity", false);
+dock.addWidget("tt.launchpadPlasma");
+var mDock = dock.addWidget("com.macos.goldengate.dock");
+mDock.currentConfigGroup = ["General"];
+mDock.writeConfig("showOnlyCurrentDesktop", false);
 dock.addWidget("org.kde.plasma.trash");

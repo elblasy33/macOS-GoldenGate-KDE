@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=macOS Golden Gate Settings
+Name[ar]=إعدادات macOS Golden Gate
+Comment=Appearance, Per-Component Liquid Glass Slider, Auto Dark/Light Schedule, OLED Care & Firefox Glass Theme
+Exec=golden-gate-settings
+Icon=preferences-desktop-theme
+Terminal=false
+Categories=Settings;DesktopSettings;Qt;KDE;
+Keywords=macos;golden gate;liquid glass;theme;appearance;blur;

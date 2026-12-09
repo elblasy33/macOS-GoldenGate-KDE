@@ -1,0 +1,6 @@
+[Unit]
+Description=macOS 27 Golden Gate OLED Care Pixel Shift
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/golden-gate-oled
