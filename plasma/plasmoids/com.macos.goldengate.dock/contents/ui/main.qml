@@ -12,6 +12,8 @@ PlasmoidItem {
 
     readonly property int baseIconSize: Plasmoid.configuration.iconSize || 40
     readonly property real maxZoom: Plasmoid.configuration.maxScale || 1.42
+    readonly property int baseSpacing: Plasmoid.configuration.iconSpacing !== undefined ? Plasmoid.configuration.iconSpacing : 6
+    readonly property bool bounceEnabled: Plasmoid.configuration.enableBounce !== undefined ? Plasmoid.configuration.enableBounce : true
     property int hoveredIndex: -1
 
     TaskManager.TasksModel {
@@ -39,7 +41,7 @@ PlasmoidItem {
         Row {
             id: taskRow
             anchors.centerIn: parent
-            spacing: 6
+            spacing: root.baseSpacing
 
             Repeater {
                 id: taskRepeater
@@ -127,17 +129,17 @@ PlasmoidItem {
                             onClicked: (mouse) => {
                                 var idx = tasksModel.makeModelIndex(taskDelegate.index)
                                 if (mouse.button === Qt.MiddleButton) {
-                                    bounceAnim.restart()
+                                    if (root.bounceEnabled) bounceAnim.restart()
                                     tasksModel.requestNewInstance(idx)
                                     return
                                 }
                                 if (model.IsLauncher) {
-                                    bounceAnim.restart()
+                                    if (root.bounceEnabled) bounceAnim.restart()
                                     tasksModel.requestActivate(idx)
                                 } else if (model.IsActive && !model.IsMinimized) {
                                     tasksModel.requestToggleMinimized(idx)
                                 } else {
-                                    if (model.IsMinimized) {
+                                    if (model.IsMinimized && root.bounceEnabled) {
                                         bounceAnim.restart()
                                     }
                                     tasksModel.requestActivate(idx)
