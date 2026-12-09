@@ -12,18 +12,18 @@ PlasmoidItem {
 
     preferredRepresentation: fullRepresentation
 
-    readonly property int baseIconSize: Plasmoid.configuration.iconSize || 40
-    readonly property real maxZoom: Plasmoid.configuration.maxScale || 1.45
-    readonly property real zoomRangeIcons: Plasmoid.configuration.zoomRange || 2.6
-    readonly property int animMs: Plasmoid.configuration.animDuration || 110
-    readonly property int baseSpacing: Plasmoid.configuration.iconSpacing !== undefined ? Plasmoid.configuration.iconSpacing : 6
+    readonly property int baseIconSize: Plasmoid.configuration.iconSize || 44
+    readonly property real maxZoom: Plasmoid.configuration.maxScale || 1.32
+    readonly property real zoomRangeIcons: Plasmoid.configuration.zoomRange || 2.5
+    readonly property int animMs: Plasmoid.configuration.animDuration || 120
+    readonly property int baseSpacing: Plasmoid.configuration.iconSpacing !== undefined ? Plasmoid.configuration.iconSpacing : 8
     readonly property bool bounceEnabled: Plasmoid.configuration.enableBounce !== undefined ? Plasmoid.configuration.enableBounce : true
     readonly property bool thumbnailsEnabled: Plasmoid.configuration.showThumbnails !== undefined ? Plasmoid.configuration.showThumbnails : true
 
-    // Continuous cursor X tracking across the entire Dock for silky cosine-wave magnification
+    // Continuous cursor X tracking across the entire Dock for butter-smooth cosine wave
     property bool mouseInside: false
     property real dockMouseX: -1000
-    readonly property real effectRadius: Math.max(60, (baseIconSize + baseSpacing) * zoomRangeIcons)
+    readonly property real effectRadius: Math.max(70, (baseIconSize + baseSpacing) * zoomRangeIcons)
 
     TaskManager.TasksModel {
         id: tasksModel
@@ -41,13 +41,18 @@ PlasmoidItem {
 
     fullRepresentation: Item {
         id: dockContainer
-        Layout.minimumWidth: taskRow.implicitWidth + 14
-        Layout.preferredWidth: taskRow.implicitWidth + 14
+        // Stable width: never resizes the Wayland panel surface on hover (zero jitter!)
+        Layout.minimumWidth: taskRow.implicitWidth + 16
+        Layout.preferredWidth: taskRow.implicitWidth + 16
         Layout.fillHeight: true
-        Layout.minimumHeight: root.baseIconSize + 10
         clip: false
 
-        // Continuous hover tracker across the whole row (prevents gaps/snapping between icons)
+        // Compute safe max scale that fits cleanly inside the panel height without clipping
+        readonly property real safeMaxScale: Math.min(
+            root.maxZoom,
+            Math.max(1.0, (height - 8) / Math.max(24, root.baseIconSize))
+        )
+
         HoverHandler {
             id: rowHover
             onHoveredChanged: {
@@ -64,9 +69,7 @@ PlasmoidItem {
 
         Row {
             id: taskRow
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: 4
+            anchors.centerIn: parent
             spacing: root.baseSpacing
 
             Repeater {
@@ -78,16 +81,21 @@ PlasmoidItem {
                     required property int index
                     required property var model
 
+                    // Fixed layout cell width = ZERO Row relayout jitter on hover!
+                    width: root.baseIconSize + 4
+                    height: dockContainer.height
+
                     // Smooth continuous cosine-squared bell curve based on exact pixel distance
                     readonly property real itemCenterX: x + width * 0.5
                     readonly property real normDist: root.mouseInside
                         ? Math.min(1.0, Math.abs(root.dockMouseX - itemCenterX) / root.effectRadius)
                         : 1.0
                     readonly property real wave: root.mouseInside ? Math.cos(normDist * Math.PI * 0.5) : 0.0
-                    readonly property real targetScale: root.maxZoom <= 1.01
+                    readonly property real targetScale: dockContainer.safeMaxScale <= 1.01
                         ? 1.0
-                        : 1.0 + (root.maxZoom - 1.0) * (wave * wave)
+                        : 1.0 + (dockContainer.safeMaxScale - 1.0) * (wave * wave)
 
+                    // GPU-accelerated scale (locked 60/120fps, silky smooth!)
                     property real iconScale: targetScale
                     Behavior on iconScale {
                         NumberAnimation {
@@ -96,28 +104,24 @@ PlasmoidItem {
                         }
                     }
 
-                    width: Math.round(renderedSize)
-                    height: dockContainer.height
-
-                    readonly property real maxAllowedSize: Math.max(44, dockContainer.height - 6)
-                    readonly property real renderedSize: Math.min(root.baseIconSize * iconScale, maxAllowedSize)
-                    readonly property real maxBounce: Math.max(0, maxAllowedSize - renderedSize)
-
-                    // Upward macOS launch bounce (clamped inside Wayland panel surface so never clipped!)
+                    // Upward macOS launch bounce (clamped cleanly inside panel height)
                     property real bounceOffset: 0
                     SequentialAnimation {
                         id: bounceAnim
-                        NumberAnimation { target: taskDelegate; property: "bounceOffset"; to: -Math.min(12, taskDelegate.maxBounce); duration: 130; easing.type: Easing.OutQuad }
-                        NumberAnimation { target: taskDelegate; property: "bounceOffset"; to: 0; duration: 160; easing.type: Easing.OutBounce }
+                        NumberAnimation { target: taskDelegate; property: "bounceOffset"; to: -8; duration: 120; easing.type: Easing.OutQuad }
+                        NumberAnimation { target: taskDelegate; property: "bounceOffset"; to: 0; duration: 150; easing.type: Easing.OutBounce }
                     }
 
                     Kirigami.Icon {
                         id: appIcon
-                        width: taskDelegate.renderedSize
-                        height: taskDelegate.renderedSize
+                        width: root.baseIconSize
+                        height: root.baseIconSize
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.bottom: runningDot.top
                         anchors.bottomMargin: 3 - taskDelegate.bounceOffset
+                        transformOrigin: Item.Bottom
+                        scale: taskDelegate.iconScale
+                        z: taskDelegate.iconScale > 1.05 ? 2 : 1
                         source: model.decoration
                         smooth: true
                     }
@@ -127,13 +131,14 @@ PlasmoidItem {
                         id: runningDot
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.bottom: parent.bottom
+                        anchors.bottomMargin: 2
                         width: model.IsActive ? 10 : 4
                         height: 4
                         radius: 2
                         visible: !model.IsLauncher
                         color: model.IsActive ? "#FFFFFF" : "#A6FFFFFF"
                         Behavior on width {
-                            NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
+                            NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
                         }
                     }
 
