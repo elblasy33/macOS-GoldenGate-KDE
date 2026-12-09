@@ -43,8 +43,8 @@ PlasmoidItem {
         id: dockContainer
         Layout.minimumWidth: taskRow.implicitWidth + 14
         Layout.preferredWidth: taskRow.implicitWidth + 14
+        Layout.fillHeight: true
         Layout.minimumHeight: root.baseIconSize + 10
-        Layout.preferredHeight: root.baseIconSize + 10
         clip: false
 
         // Continuous hover tracker across the whole row (prevents gaps/snapping between icons)
@@ -64,7 +64,9 @@ PlasmoidItem {
 
         Row {
             id: taskRow
-            anchors.centerIn: parent
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 4
             spacing: root.baseSpacing
 
             Repeater {
@@ -97,7 +99,7 @@ PlasmoidItem {
                     width: Math.round(renderedSize)
                     height: dockContainer.height
 
-                    readonly property real maxAllowedSize: Math.max(24, dockContainer.height - 8)
+                    readonly property real maxAllowedSize: Math.max(44, dockContainer.height - 6)
                     readonly property real renderedSize: Math.min(root.baseIconSize * iconScale, maxAllowedSize)
                     readonly property real maxBounce: Math.max(0, maxAllowedSize - renderedSize)
 
@@ -105,7 +107,7 @@ PlasmoidItem {
                     property real bounceOffset: 0
                     SequentialAnimation {
                         id: bounceAnim
-                        NumberAnimation { target: taskDelegate; property: "bounceOffset"; to: -Math.min(10, taskDelegate.maxBounce); duration: 130; easing.type: Easing.OutQuad }
+                        NumberAnimation { target: taskDelegate; property: "bounceOffset"; to: -Math.min(12, taskDelegate.maxBounce); duration: 130; easing.type: Easing.OutQuad }
                         NumberAnimation { target: taskDelegate; property: "bounceOffset"; to: 0; duration: 160; easing.type: Easing.OutBounce }
                     }
 
@@ -115,7 +117,7 @@ PlasmoidItem {
                         height: taskDelegate.renderedSize
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.bottom: runningDot.top
-                        anchors.bottomMargin: 2 - taskDelegate.bounceOffset
+                        anchors.bottomMargin: 3 - taskDelegate.bounceOffset
                         source: model.decoration
                         smooth: true
                     }
