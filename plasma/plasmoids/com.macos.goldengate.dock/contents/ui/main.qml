@@ -20,9 +20,22 @@ PlasmoidItem {
     readonly property bool bounceEnabled: Plasmoid.configuration.enableBounce !== undefined ? Plasmoid.configuration.enableBounce : true
     readonly property bool thumbnailsEnabled: Plasmoid.configuration.showThumbnails !== undefined ? Plasmoid.configuration.showThumbnails : true
 
-    // Continuous cursor X tracking across the entire Dock for butter-smooth cosine wave
+    // Panel edge the Dock sits on. Desktop/floating placement behaves like a bottom Dock.
+    readonly property int dockEdge: {
+        switch (Plasmoid.location) {
+        case PlasmaCore.Types.TopEdge:
+        case PlasmaCore.Types.LeftEdge:
+        case PlasmaCore.Types.RightEdge:
+            return Plasmoid.location
+        default:
+            return PlasmaCore.Types.BottomEdge
+        }
+    }
+    readonly property bool vertical: dockEdge === PlasmaCore.Types.LeftEdge || dockEdge === PlasmaCore.Types.RightEdge
+
+    // Continuous cursor tracking along the Dock (X on top/bottom panels, Y on left/right panels)
     property bool mouseInside: false
-    property real dockMouseX: -1000
+    property real dockMousePos: -1000
     readonly property real effectRadius: Math.max(70, (baseIconSize + baseSpacing) * zoomRangeIcons)
 
     TaskManager.TasksModel {
@@ -41,35 +54,42 @@ PlasmoidItem {
 
     fullRepresentation: Item {
         id: dockContainer
-        // Stable width: never resizes the Wayland panel surface on hover (zero jitter!)
-        Layout.minimumWidth: taskRow.implicitWidth + 16
-        Layout.preferredWidth: taskRow.implicitWidth + 16
-        Layout.fillHeight: true
+        // Stable length: never resizes the Wayland panel surface on hover (zero jitter!)
+        Layout.minimumWidth: root.vertical ? 0 : taskRow.implicitWidth + 16
+        Layout.preferredWidth: root.vertical ? -1 : taskRow.implicitWidth + 16
+        Layout.minimumHeight: root.vertical ? taskRow.implicitHeight + 16 : 0
+        Layout.preferredHeight: root.vertical ? taskRow.implicitHeight + 16 : -1
+        Layout.fillWidth: root.vertical
+        Layout.fillHeight: !root.vertical
         clip: false
 
-        // Compute safe max scale that fits cleanly inside the panel height without clipping
+        // Compute safe max scale that fits cleanly inside the panel thickness without clipping
+        readonly property real thickness: root.vertical ? width : height
         readonly property real safeMaxScale: Math.min(
             root.maxZoom,
-            Math.max(1.0, (height - 8) / Math.max(24, root.baseIconSize))
+            Math.max(1.0, (thickness - 8) / Math.max(24, root.baseIconSize))
         )
 
         HoverHandler {
             id: rowHover
             onHoveredChanged: {
                 root.mouseInside = hovered
-                if (!hovered) root.dockMouseX = -1000
+                if (!hovered) root.dockMousePos = -1000
             }
             onPointChanged: {
                 if (hovered) {
                     var pt = taskRow.mapFromItem(dockContainer, point.position.x, point.position.y)
-                    root.dockMouseX = pt.x
+                    root.dockMousePos = root.vertical ? pt.y : pt.x
                 }
             }
         }
 
-        Row {
+        // One row on top/bottom panels, one column on left/right panels
+        Grid {
             id: taskRow
             anchors.centerIn: parent
+            rows: root.vertical ? -1 : 1
+            columns: root.vertical ? 1 : -1
             spacing: root.baseSpacing
 
             Repeater {
@@ -81,14 +101,14 @@ PlasmoidItem {
                     required property int index
                     required property var model
 
-                    // Fixed layout cell width = ZERO Row relayout jitter on hover!
-                    width: root.baseIconSize + 4
-                    height: dockContainer.height
+                    // Fixed cell length along the Dock = ZERO relayout jitter on hover!
+                    width: root.vertical ? dockContainer.width : root.baseIconSize + 4
+                    height: root.vertical ? root.baseIconSize + 4 : dockContainer.height
 
                     // Smooth continuous cosine-squared bell curve based on exact pixel distance
-                    readonly property real itemCenterX: x + width * 0.5
+                    readonly property real itemCenter: root.vertical ? y + height * 0.5 : x + width * 0.5
                     readonly property real normDist: root.mouseInside
-                        ? Math.min(1.0, Math.abs(root.dockMouseX - itemCenterX) / root.effectRadius)
+                        ? Math.min(1.0, Math.abs(root.dockMousePos - itemCenter) / root.effectRadius)
                         : 1.0
                     readonly property real wave: root.mouseInside ? Math.cos(normDist * Math.PI * 0.5) : 0.0
                     readonly property real targetScale: dockContainer.safeMaxScale <= 1.01
@@ -104,7 +124,7 @@ PlasmoidItem {
                         }
                     }
 
-                    // Upward macOS launch bounce (clamped cleanly inside panel height)
+                    // macOS launch bounce away from the screen edge (clamped cleanly inside panel thickness)
                     property real bounceOffset: 0
                     SequentialAnimation {
                         id: bounceAnim
@@ -116,28 +136,42 @@ PlasmoidItem {
                         id: appIcon
                         width: root.baseIconSize
                         height: root.baseIconSize
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        anchors.bottom: runningDot.top
-                        anchors.bottomMargin: 3 - taskDelegate.bounceOffset
-                        transformOrigin: Item.Bottom
+                        // Sits next to the dot on the screen-edge side and grows away from it.
+                        // Plain x/y instead of edge-conditional anchors: those don't reset when the panel moves.
+                        readonly property real gap: 3 - taskDelegate.bounceOffset
+                        x: root.dockEdge === PlasmaCore.Types.LeftEdge ? runningDot.x + runningDot.width + gap
+                            : root.dockEdge === PlasmaCore.Types.RightEdge ? runningDot.x - width - gap
+                            : Math.round((parent.width - width) / 2)
+                        y: root.dockEdge === PlasmaCore.Types.TopEdge ? runningDot.y + runningDot.height + gap
+                            : root.dockEdge === PlasmaCore.Types.BottomEdge ? runningDot.y - height - gap
+                            : Math.round((parent.height - height) / 2)
+                        transformOrigin: root.dockEdge === PlasmaCore.Types.TopEdge ? Item.Top
+                            : root.dockEdge === PlasmaCore.Types.LeftEdge ? Item.Left
+                            : root.dockEdge === PlasmaCore.Types.RightEdge ? Item.Right
+                            : Item.Bottom
                         scale: taskDelegate.iconScale
                         z: taskDelegate.iconScale > 1.05 ? 2 : 1
                         source: model.decoration
                         smooth: true
                     }
 
-                    // macOS running / active indicator dot
+                    // macOS running / active indicator dot, on the screen-edge side
                     Rectangle {
                         id: runningDot
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        anchors.bottom: parent.bottom
-                        anchors.bottomMargin: 2
-                        width: model.IsActive ? 10 : 4
-                        height: 4
+                        // Length along the Dock: a wider pill while the app is active
+                        property real dotLength: model.IsActive ? 10 : 4
+                        x: root.dockEdge === PlasmaCore.Types.LeftEdge ? 2
+                            : root.dockEdge === PlasmaCore.Types.RightEdge ? parent.width - width - 2
+                            : Math.round((parent.width - width) / 2)
+                        y: root.dockEdge === PlasmaCore.Types.TopEdge ? 2
+                            : root.dockEdge === PlasmaCore.Types.BottomEdge ? parent.height - height - 2
+                            : Math.round((parent.height - height) / 2)
+                        width: root.vertical ? 4 : dotLength
+                        height: root.vertical ? dotLength : 4
                         radius: 2
                         visible: !model.IsLauncher
                         color: model.IsActive ? "#FFFFFF" : "#A6FFFFFF"
-                        Behavior on width {
+                        Behavior on dotLength {
                             NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
                         }
                     }
@@ -244,6 +278,7 @@ PlasmoidItem {
                     PlasmaCore.ToolTipArea {
                         id: tipArea
                         anchors.fill: parent
+                        location: Plasmoid.location
                         interactive: root.thumbnailsEnabled && !model.IsLauncher
                         mainText: model.display || ""
                         subText: model.AppName && model.AppName !== model.display ? model.AppName : ""
